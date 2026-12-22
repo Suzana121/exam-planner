@@ -23,8 +23,11 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
 }
 
 interface ApiRequest {
-  method?: 'GET' | 'POST' | 'DELETE';
-  body?: unknown;
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  /** A value to send as JSON. */
+  json?: unknown;
+  /** A body sent as is, e.g. FormData, which the browser sends as a multipart upload. */
+  body?: BodyInit;
   signal?: AbortSignal;
 }
 
@@ -35,7 +38,7 @@ interface ApiRequest {
  */
 export async function apiFetch<T>(
   path: string,
-  { method = 'GET', body, signal }: ApiRequest = {},
+  { method = 'GET', json, body, signal }: ApiRequest = {},
 ): Promise<T> {
   let res: Response;
   try {
@@ -43,8 +46,8 @@ export async function apiFetch<T>(
       method,
       signal,
       credentials: 'same-origin',
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: json === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: json === undefined ? body : JSON.stringify(json),
     });
   } catch (err) {
     if (signal?.aborted) throw err;

@@ -1,53 +1,120 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { messageOf } from '../api/client';
-import { useAuth, useSession } from '../auth/AuthContext';
+import { Link, useSearchParams } from 'react-router';
+import type { Profile } from '../api/auth';
+import { listExams, type ExamListItem } from '../api/exams';
+import { useSession } from '../auth/AuthContext';
+import { DaysStub } from '../components/DaysStub';
 import { FormError } from '../components/FormError';
-import { Masthead } from '../components/Masthead';
+import { SignedInMasthead } from '../components/SignedInMasthead';
+import { useLoad } from '../hooks/useLoad';
+import { cardCountText, daysLeftText, formatDay } from '../lib/format';
+import { examPath, examsListPath, newExamPath } from '../lib/paths';
 
-/** Placeholder until exams arrive in stage 3: whose profile is active, and the family actions. */
+/**
+ * The signed-in home: the exams of the active profile. A guardian can switch to the list of
+ * each child (`?learner=<id>`) and manage it from here.
+ */
 export function Home() {
-  const { signOut } = useAuth();
   const { user, profiles } = useSession();
-  const navigate = useNavigate();
-  const [error, setError] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const children = user.isChild ? [] : profiles.filter((profile) => profile.isChild);
+  // An unknown id (a removed child, an edited link) falls back to the guardian's own list.
+  const learner = children.find((child) => child.id === params.get('learner')) ?? user;
+  const learnerId = learner.id === user.id ? undefined : learner.id;
 
-  async function handleSignOut() {
-    try {
-      await signOut();
-      navigate('/', { replace: true });
-    } catch (err) {
-      setError(messageOf(err));
-    }
-  }
+  const [exams] = useLoad((signal) => listExams(learnerId, signal), learner.id);
+  const newExam = newExamPath(learner.id, user.id);
 
   return (
     <main className="page">
-      <Masthead>
-        {profiles.length > 1 ? (
-          <Link to="/profiles" className="link">
-            החלפת פרופיל
-          </Link>
-        ) : null}
-        {user.isChild ? null : (
-          <Link to="/children" className="link">
-            הילדים שלי
-          </Link>
-        )}
-        <button type="button" className="link" onClick={handleSignOut}>
-          יציאה
-        </button>
-      </Masthead>
+      <SignedInMasthead />
 
-      <section className="home" aria-labelledby="home-title">
-        <h1 id="home-title">שלום, {user.displayName}</h1>
-        <p className="lede">
-          {user.isChild
-            ? 'עוד אין לך מבחנים. כשההורה יוסיף מבחן, הוא יופיע כאן.'
-            : 'עוד אין מבחנים. בקרוב תוכלו להוסיף מבחן ואת החומר שלו.'}
-        </p>
-        <FormError message={error} />
+      <section className="exams" aria-labelledby="exams-title">
+        <div className="exams-head">
+          <h1 id="exams-title">
+            {learnerId ? `המבחנים של ${learner.displayName}` : 'המבחנים שלי'}
+          </h1>
+          {children.length > 0 ? (
+            <LearnerTabs self={user} learners={children} currentId={learner.id} />
+          ) : null}
+        </div>
+
+        {exams.status === 'loading' ? (
+          <p className="lede" aria-busy="true">
+            טוענים את המבחנים…
+          </p>
+        ) : exams.status === 'error' ? (
+          <FormError message={exams.error} />
+        ) : exams.data.exams.length === 0 ? (
+          <div className="empty-state">
+            <p className="lede">
+              {learnerId
+                ? `ל${learner.displayName} עוד אין מבחנים. הוסיפו את המבחן הקרוב, ואת החומר שלו.`
+                : user.isChild
+                  ? 'עוד אין לך מבחנים. אפשר להוסיף מבחן לבד, או לבקש מההורה.'
+                  : 'עוד אין מבחנים. מתחילים בתאריך של המבחן הקרוב, ואחר כך מוסיפים את החומר.'}
+            </p>
+            <Link to={newExam} className="button">
+              מבחן חדש
+            </Link>
+          </div>
+        ) : (
+          <>
+            <ul className="exam-list">
+              {exams.data.exams.map((exam) => (
+                <ExamRow key={exam.id} exam={exam} />
+              ))}
+            </ul>
+            <Link to={newExam} className="button button-quiet exams-add">
+              מבחן חדש
+            </Link>
+          </>
+        )}
       </section>
     </main>
+  );
+}
+
+function ExamRow({ exam }: { exam: ExamListItem }) {
+  return (
+    <li>
+      <Link to={examPath(exam.id)} className="exam-row">
+        <DaysStub daysLeft={exam.daysLeft} />
+        <span className="exam-row-text">
+          <span className="exam-row-title">{exam.title}</span>
+          <span className="exam-row-meta">
+            {exam.daysLeft === 0 ? <mark>{daysLeftText(0)}</mark> : daysLeftText(exam.daysLeft)}
+            {', '}
+            {formatDay(exam.examDate)}
+          </span>
+          <span className="exam-row-meta">{cardCountText(exam.cardCount)}</span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/** Notebook tab dividers: one per learner the guardian looks after. */
+function LearnerTabs({
+  self,
+  learners,
+  currentId,
+}: {
+  self: Profile;
+  learners: Profile[];
+  currentId: string;
+}) {
+  return (
+    <nav className="tabs" aria-label="של מי המבחנים">
+      {[self, ...learners].map((profile) => (
+        <Link
+          key={profile.id}
+          to={examsListPath(profile.id, self.id)}
+          className="tab"
+          aria-current={profile.id === currentId ? 'page' : undefined}
+        >
+          {profile.id === self.id ? 'שלי' : profile.displayName}
+        </Link>
+      ))}
+    </nav>
   );
 }

@@ -2,15 +2,29 @@ import cookieParser from 'cookie-parser';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { requireAuth } from './auth/session.js';
+import type { CalendarDay } from './calendar/day.js';
+import { createExamAccess } from './exams/access.js';
+import type { CardRepository, ExamRepository } from './exams/repository.js';
 import { errorHandler, notFound } from './http/errors.js';
 import { authRouter, type AuthServices } from './routes/auth.js';
+import { cardImportRouter } from './routes/cardImport.js';
+import { cardsRouter } from './routes/cards.js';
 import { childrenRouter } from './routes/children.js';
+import { examsRouter } from './routes/exams.js';
 import { healthRouter, type HealthDeps } from './routes/health.js';
+
+export interface StudyServices {
+  exams: ExamRepository;
+  cards: CardRepository;
+  /** Today in the app's time zone (APP_TIMEZONE). */
+  today: () => CalendarDay;
+}
 
 /** Everything the routes need from the outside world. Each router takes only its own slice. */
 export interface Services {
   health: HealthDeps;
   auth: AuthServices;
+  study: StudyServices;
 }
 
 /**
@@ -20,15 +34,22 @@ export interface Services {
 export function createApp(services: Services): Express {
   const app = express();
   const authenticate = requireAuth(services.auth);
+  const { exams, cards, today } = services.study;
+  const access = createExamAccess({ exams, users: services.auth.users });
 
   app.use(helmet());
-  app.use(express.json({ limit: '10kb' }));
   app.use(cookieParser());
+  // Imports take files and long pasted lists, so they parse their own bodies (up to 1 MB)
+  // and are mounted before the small JSON limit that every other route gets.
+  app.use('/api/exams/:examId/cards/import', authenticate, cardImportRouter({ cards, access }));
+  app.use(express.json({ limit: '10kb' }));
 
   app.use('/api/health', healthRouter(services.health));
   app.use('/api/auth', authRouter({ ...services.auth, authenticate }));
   // Routers for signed-in users are mounted behind `authenticate` here, so none can forget it.
   app.use('/api/children', authenticate, childrenRouter(services.auth));
+  app.use('/api/exams/:examId/cards', authenticate, cardsRouter({ cards, access }));
+  app.use('/api/exams', authenticate, examsRouter({ exams, access, today }));
 
   app.use('/api', notFound);
   app.use(errorHandler);

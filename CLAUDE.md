@@ -43,11 +43,40 @@ open the Browser pane with `preview_start` using the `exam-planner` config in `.
   Card progress (`CardState`, `Review`) therefore needs no user id.
 - A child profile is a `User` with `parentId`; there is no separate role column to keep in sync.
 
-## Decided for upcoming stages (from the skeleton review)
+## Exams, cards and import (stage 3)
 
-- **Calendar day:** add `APP_TIMEZONE` (default `Asia/Jerusalem`) and one `todayIn(tz)` helper.
-  Every route and the scheduler derive "today" only from it, never from `new Date()` in UTC.
-- **Stage 3:** consider a `shared/` workspace for zod schemas and types used by both sides.
+- **Calendar days** (`server/src/calendar/day.ts`): `CalendarDay` is a branded `YYYY-MM-DD`
+  string; compare days as strings. `todayIn(tz, now)`, `parseCalendarDay`, `toDbDate` /
+  `fromDbDate` (`@db.Date` = midnight UTC), `addDays`, `daysBetween`. "Today" comes only from
+  `services.study.today()` (built from `APP_TIMEZONE`, default `Asia/Jerusalem`); route tests fix
+  it at `TEST_TODAY`. The scheduler takes `today: CalendarDay` as an argument.
+- **Repositories** (`server/src/exams/repository.ts`, Prisma + in-memory in `test/services.ts`):
+  domain types never carry a `Date` for a day. `ExamRepository`: `listByOwner` (nearest first,
+  with `cardCount`), `findById`, `create`, `update`, `delete`. `CardRepository`: `listByExam`
+  (oldest first: `createdAt`, then `id`), `count`, `create`, `addMany(examId, pick)` (locks the
+  exam row, hands `pick` the current cards, inserts what it returns in one transaction),
+  `update`/`delete` scoped by `examId`. To read an exam's cards: `cards.listByExam(exam.id)`
+  after `access.exam(user, id)`.
+- **Access** (`exams/access.ts`): an exam is managed by its owner or the owner's guardian;
+  everyone else gets 404. `access.learnerId(user, requested?)` resolves whose exams a request
+  is about. API: `/api/exams[?learnerId]`, `/api/exams/:id`, `/api/exams/:examId/cards[/:cardId]`,
+  `POST /api/exams/:examId/cards/import[?dryRun=true]`. Limits: 5,000 cards per exam, 2,000 rows
+  and 1 MB per import.
+- **Import:** pure parsing in `exams/import/` (`text.ts`, `spreadsheet.ts`, `plan.ts`). The import
+  router is mounted in `createApp` before the global 10 kB JSON parser, because it parses its
+  own (1 MB) bodies. Spreadsheets use SheetJS 0.20.3 from its official CDN tarball
+  (`cdn.sheetjs.com`): the npm `xlsx` package stopped at 0.18.5, which has known prototype-
+  pollution and ReDoS advisories, and `exceljs` cannot read `.xls`. Uploads are checked by
+  extension and magic bytes; `.xlsx` is unpacked with a size cap first (`zip.ts`), SheetJS reads
+  with `nodim` and only columns A:B. CSV text is decoded by us (UTF-8, else Windows-1255).
+- **No `shared/` workspace (decided):** the client does not run zod, so sharing would only save
+  a few mirrored types (`client/src/api/exams.ts`, marked "Mirrors ...") at the cost of a build
+  step the server's `tsc` + `node dist` setup does not have. Revisit if the client starts
+  validating with the server's schemas.
+- **Client:** `useLoad(load, key)` for screen data, `PageStatus` for its loading/error page,
+  `ConfirmAction` for "are you sure?", `apiFetch` takes `json` (serialized) or `body` (FormData).
+  Paths live in `lib/paths.ts`, Hebrew dates and counts in `lib/format.ts`. Card text is wrapped
+  in `<bdi>` so English or "7 × 8" keeps its direction.
 
 ## Auth and API conventions (stage 2)
 
@@ -71,13 +100,14 @@ open the Browser pane with `preview_start` using the `exam-planner` config in `.
   `AuthProvider` renders after the first `/me`; guards in `auth/guards.tsx`; forms use
   `useFormAction` (React 19 actions) and the `Field` / `PinField` components.
 - **Before deploy (stage 7):** set `trust proxy` so rate limits see real IPs; make the Secure
-  cookie not depend on NODE_ENV alone; consider server-side session revocation on logout.
+  cookie not depend on NODE_ENV alone; consider server-side session revocation on logout; check
+  the `Origin` header on the multipart card import (SameSite=Lax alone lets a same-site form post).
 
 ## Roadmap
 
 - [x] 1. Skeleton
 - [x] 2. Auth (JWT, guardian/child)
-- [ ] 3. Exams & cards, CSV/XLSX import
+- [x] 3. Exams & cards, CSV/XLSX import
 - [ ] 4. Exam-aware scheduler
 - [ ] 5. Daily session screen
 - [ ] 6. Dashboard

@@ -1,0 +1,274 @@
+import { memo, useCallback, useRef, useState, type Ref } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import {
+  addCard,
+  deleteCard,
+  deleteExam,
+  getExam,
+  LIMITS,
+  listCards,
+  updateCard,
+  type Card,
+  type CardText,
+  type Exam,
+} from '../api/exams';
+import { useSession } from '../auth/AuthContext';
+import { ConfirmAction } from '../components/ConfirmAction';
+import { DaysStub } from '../components/DaysStub';
+import { Field } from '../components/Field';
+import { FormError } from '../components/FormError';
+import { Masthead } from '../components/Masthead';
+import { PageStatus } from '../components/PageStatus';
+import { textOf, useFormAction } from '../hooks/useFormAction';
+import { useLoad } from '../hooks/useLoad';
+import { daysLeftText, formatDay } from '../lib/format';
+import { examsListPath } from '../lib/paths';
+
+type CardsUpdate = (update: (cards: Card[]) => Card[]) => void;
+
+const KEEP = ['front', 'back'];
+
+const cardFrom = (form: FormData): CardText => ({
+  front: textOf(form, 'front'),
+  back: textOf(form, 'back'),
+});
+
+/** /exams/:examId: the exam and its cards, written and edited in place. */
+export function ExamPage() {
+  const examId = useParams().examId ?? '';
+  const { user, profiles } = useSession();
+  // The import screen says how many cards it added.
+  const notice: unknown = useLocation().state?.notice;
+
+  // Both requests start together.
+  const [load, setData] = useLoad(
+    (signal) => Promise.all([getExam(examId, signal), listCards(examId, signal)]),
+    examId,
+  );
+  const setCards: CardsUpdate = useCallback(
+    (update) => setData(([exam, body]) => [exam, { cards: update(body.cards) }]),
+    [setData],
+  );
+
+  if (load.status !== 'ready') return <PageStatus load={load} />;
+
+  const [{ exam }, { cards }] = load.data;
+  const ownerName = profiles.find((p) => p.id === exam.ownerId)?.displayName ?? '';
+  const isOwn = exam.ownerId === user.id;
+
+  return (
+    <main className="page">
+      <Masthead>
+        <Link to={examsListPath(exam.ownerId, user.id)} className="link">
+          {isOwn ? 'לכל המבחנים' : `למבחנים של ${ownerName}`}
+        </Link>
+      </Masthead>
+
+      <section className="exam-page" aria-labelledby="exam-title">
+        <header className="exam-head">
+          <DaysStub daysLeft={exam.daysLeft} />
+          <h1 id="exam-title">{exam.title}</h1>
+          <p className="lede">
+            {daysLeftText(exam.daysLeft)}, {formatDay(exam.examDate)}. {exam.dailyMinutes} דקות
+            ביום.
+            {isOwn ? null : ` המבחן של ${ownerName}.`}
+          </p>
+          <div className="actions">
+            <Link to="import" className="button">
+              ייבוא כרטיסיות
+            </Link>
+            <Link to="edit" className="button button-quiet">
+              עריכת המבחן
+            </Link>
+          </div>
+        </header>
+
+        {typeof notice === 'string' ? (
+          <p className="notice" role="status">
+            {notice}
+          </p>
+        ) : null}
+
+        <div className="cards-section">
+          <h2>
+            הכרטיסיות{' '}
+            {cards.length > 0 ? (
+              <span className="count">({cards.length.toLocaleString('he-IL')})</span>
+            ) : null}
+          </h2>
+          <AddCardForm examId={exam.id} setCards={setCards} />
+          {cards.length === 0 ? (
+            <p className="empty">
+              כתבו כאן למעלה מושג והגדרה, או ייבאו רשימה שלמה מקובץ Excel או מטקסט.
+            </p>
+          ) : (
+            <ol className="card-list">
+              {cards.map((card) => (
+                <CardRow key={card.id} examId={exam.id} card={card} setCards={setCards} />
+              ))}
+            </ol>
+          )}
+        </div>
+
+        <DeleteExam exam={exam} />
+      </section>
+    </main>
+  );
+}
+
+/** The term and definition inputs, shared by the add and edit forms. */
+function CardFields({
+  values,
+  frontRef,
+  autoFocus,
+}: {
+  values: Partial<CardText>;
+  frontRef?: Ref<HTMLInputElement>;
+  autoFocus?: boolean;
+}) {
+  const common = { required: true, maxLength: LIMITS.cardTextMax, autoComplete: 'off' } as const;
+  return (
+    <>
+      <Field
+        ref={frontRef}
+        label="מושג"
+        name="front"
+        autoFocus={autoFocus}
+        defaultValue={values.front}
+        {...common}
+      />
+      <Field label="הגדרה" name="back" defaultValue={values.back} {...common} />
+    </>
+  );
+}
+
+function AddCardForm({ examId, setCards }: { examId: string; setCards: CardsUpdate }) {
+  const front = useRef<HTMLInputElement>(null);
+  const [state, add, adding] = useFormAction(async (form) => {
+    const { card } = await addCard(examId, cardFrom(form));
+    setCards((cards) => [...cards, card]);
+    // Ready for the next card: writing a list should not need the mouse.
+    front.current?.focus();
+  }, KEEP);
+
+  return (
+    <form action={add} className="card-form" aria-label="הוספת כרטיסייה">
+      <CardFields values={state.values} frontRef={front} />
+      <button type="submit" className="button" disabled={adding}>
+        {adding ? 'מוסיפים…' : 'הוספה'}
+      </button>
+      <FormError message={state.error} />
+    </form>
+  );
+}
+
+/** Memoized: adding or editing one card does not re-render thousands of rows. */
+const CardRow = memo(function CardRow({
+  examId,
+  card,
+  setCards,
+}: {
+  examId: string;
+  card: Card;
+  setCards: CardsUpdate;
+}) {
+  const [mode, setMode] = useState<'view' | 'edit' | 'confirm-delete'>('view');
+
+  const [editState, save, saving] = useFormAction(async (form) => {
+    const { card: saved } = await updateCard(examId, card.id, cardFrom(form));
+    setCards((cards) => cards.map((c) => (c.id === saved.id ? saved : c)));
+    setMode('view');
+  }, KEEP);
+
+  if (mode === 'edit') {
+    return (
+      <li className="card-row">
+        <form action={save} className="card-form" aria-label={`עריכת ${card.front}`}>
+          <CardFields values={{ ...card, ...editState.values }} autoFocus />
+          <div className="actions">
+            <button type="submit" className="button" disabled={saving}>
+              {saving ? 'שומרים…' : 'שמירה'}
+            </button>
+            <button type="button" className="button button-quiet" onClick={() => setMode('view')}>
+              ביטול
+            </button>
+          </div>
+          <FormError message={editState.error} />
+        </form>
+      </li>
+    );
+  }
+
+  return (
+    <li className="card-row">
+      {/* <bdi>: an English term or "7 × 8" keeps its own direction inside the RTL page. */}
+      <div className="card-text">
+        <span className="card-front">
+          <bdi>{card.front}</bdi>
+        </span>
+        <span className="card-back">
+          <bdi>{card.back}</bdi>
+        </span>
+      </div>
+      {mode === 'confirm-delete' ? (
+        <ConfirmAction
+          prompt={`למחוק את הכרטיסייה "${card.front}"?`}
+          confirmLabel="מחיקה"
+          pendingLabel="מוחקים…"
+          onConfirm={async () => {
+            await deleteCard(examId, card.id);
+            setCards((cards) => cards.filter((c) => c.id !== card.id));
+          }}
+          onCancel={() => setMode('view')}
+        />
+      ) : (
+        <div className="row-actions">
+          <button
+            type="button"
+            className="link"
+            aria-label={`עריכת ${card.front}`}
+            onClick={() => setMode('edit')}
+          >
+            עריכה
+          </button>
+          <button
+            type="button"
+            className="link"
+            aria-label={`מחיקת ${card.front}`}
+            onClick={() => setMode('confirm-delete')}
+          >
+            מחיקה
+          </button>
+        </div>
+      )}
+    </li>
+  );
+});
+
+/** Deleting takes every card with it, so it asks once more before acting. */
+function DeleteExam({ exam }: { exam: Exam }) {
+  const { user } = useSession();
+  const navigate = useNavigate();
+  const [confirming, setConfirming] = useState(false);
+
+  return (
+    <div className="danger-zone">
+      {confirming ? (
+        <ConfirmAction
+          prompt={`למחוק את "${exam.title}"? כל הכרטיסיות שלו יימחקו, ואי אפשר לשחזר אותן.`}
+          confirmLabel="מחיקת המבחן"
+          pendingLabel="מוחקים…"
+          onConfirm={async () => {
+            await deleteExam(exam.id);
+            navigate(examsListPath(exam.ownerId, user.id), { replace: true });
+          }}
+          onCancel={() => setConfirming(false)}
+        />
+      ) : (
+        <button type="button" className="link link-danger" onClick={() => setConfirming(true)}>
+          מחיקת המבחן
+        </button>
+      )}
+    </div>
+  );
+}

@@ -1,12 +1,20 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { GuestOnly, RequireGuardian, RequireSession } from './auth/guards';
 import { Children } from './pages/Children';
+import { ExamPage } from './pages/ExamPage';
+import { EditExam, NewExam } from './pages/ExamForm';
 import { Home } from './pages/Home';
 import { Landing } from './pages/Landing';
 import { Login } from './pages/Login';
 import { Profiles } from './pages/Profiles';
 import { Register } from './pages/Register';
+
+// Importing is visited now and then, so its screen loads only when opened.
+const ImportCards = lazy(() =>
+  import('./pages/ImportCards').then((module) => ({ default: module.ImportCards })),
+);
 
 /** The front page: the product for visitors, the learner's home once signed in. */
 function FrontPage() {
@@ -26,6 +34,17 @@ export default function App() {
           </Route>
           <Route element={<RequireSession />}>
             <Route path="profiles" element={<Profiles />} />
+            <Route path="exams/new" element={<NewExam />} />
+            <Route path="exams/:examId" element={<ExamPage />} />
+            <Route path="exams/:examId/edit" element={<EditExam />} />
+            <Route
+              path="exams/:examId/import"
+              element={
+                <Suspense fallback={null}>
+                  <ImportCards />
+                </Suspense>
+              }
+            />
             <Route element={<RequireGuardian />}>
               <Route path="children" element={<Children />} />
             </Route>

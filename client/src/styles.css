@@ -186,13 +186,6 @@ p {
 }
 
 .sheet-today mark {
-  background: linear-gradient(
-    transparent 35%,
-    var(--highlighter) 35%,
-    var(--highlighter) 90%,
-    transparent 90%
-  );
-  color: inherit;
   padding-inline: 0.25em;
 }
 
@@ -532,7 +525,8 @@ a {
   font-weight: 700;
 }
 
-.child-confirm {
+/* "Are you sure?" in place of the row's actions. */
+.confirm {
   display: grid;
   gap: 0.75rem;
   flex-basis: 100%;
@@ -542,9 +536,474 @@ a {
   color: var(--ink-soft);
 }
 
+/* ---- Stage 3: exams, cards, import ---- */
+
+.exams,
+.exam-page,
+.import-page {
+  display: grid;
+  gap: var(--line);
+  align-content: start;
+  max-width: 44rem;
+  padding-block: var(--line) calc(var(--line) * 3);
+}
+
+.exams h1,
+.exam-page h1,
+.import-page h1 {
+  font-size: var(--step-3);
+  line-height: calc(var(--line) * 1.75);
+}
+
+.exam-page h2,
+.import-page h2 {
+  font-size: var(--step-1);
+}
+
+.exams-head {
+  display: grid;
+  gap: calc(var(--line) / 2);
+}
+
+/* Notebook tab dividers: whose exams are open. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3.5rem;
+  padding-inline: 1.25rem;
+  border: 2px solid var(--ink);
+  border-radius: 10px 10px 0 0;
+  border-bottom-width: 4px;
+  border-bottom-color: var(--rule);
+  background: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  touch-action: manipulation;
+  transition: transform 120ms ease-out;
+}
+
+.tab:active {
+  transform: scale(0.97);
+}
+
+.tab:hover {
+  border-bottom-color: var(--ink-soft);
+}
+
+.tab[aria-current='page'] {
+  border-bottom-color: var(--margin-red);
+}
+
+.empty-state {
+  display: grid;
+  gap: var(--line);
+  justify-items: start;
+}
+
+.exam-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+/* Each exam sits on its notebook line, with its own little countdown sheet. */
+.exam-row {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  min-height: 6rem;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--rule);
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.exam-row:hover .exam-row-title {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
+.exam-row:active .stub {
+  transform: scale(0.97);
+}
+
+.exam-row-text {
+  display: grid;
+  min-width: 0;
+}
+
+.exam-row-title {
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  line-height: calc(var(--line) * 1.25);
+  overflow-wrap: anywhere;
+}
+
+.exam-row-meta {
+  color: var(--ink-soft);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+mark {
+  background: linear-gradient(
+    transparent 35%,
+    var(--highlighter) 35%,
+    var(--highlighter) 90%,
+    transparent 90%
+  );
+  color: inherit;
+  padding-inline: 0.2em;
+}
+
+.exams-add {
+  justify-self: start;
+}
+
+/* The countdown sheet's little sibling. */
+.stub {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  width: 4.5rem;
+  padding-block-end: 0.35rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sheet);
+  background: #fff;
+  line-height: 1;
+  transform: rotate(-1.5deg);
+  transition: transform 120ms ease-out;
+}
+
+.stub-binding {
+  justify-self: stretch;
+  height: 0.75rem;
+  margin-block-end: 0.4rem;
+  background: var(--margin-red);
+  border-bottom: 2px solid var(--ink);
+  border-radius: calc(var(--radius-sheet) - 2px) calc(var(--radius-sheet) - 2px) 0 0;
+}
+
+.stub-number {
+  font-family: var(--font-display);
+  font-size: var(--step-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.stub-unit {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.stub[data-today='true'] {
+  background: var(--highlighter);
+}
+
+.stub[data-today='true'] .stub-number {
+  font-size: var(--step-1);
+  padding-block: 0.5rem;
+}
+
+/* Choosing minutes per day: big round buttons, easy for small fingers. */
+.choice-group {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice-group legend {
+  padding: 0;
+  margin-block-end: 0.5rem;
+  font-weight: 700;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.choice {
+  position: relative;
+}
+
+.choice input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.choice span {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition:
+    transform 120ms ease-out,
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.choice input:active + span {
+  transform: scale(0.94);
+}
+
+.choice input:checked + span {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.choice input:focus-visible + span {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.field input[type='date'] {
+  max-width: 16rem;
+}
+
+.exam-head {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: calc(var(--line) / 2) 1.25rem;
+}
+
+.exam-head .stub {
+  width: 5.5rem;
+}
+
+.exam-head h1 {
+  overflow-wrap: anywhere;
+}
+
+/* Phones: the details and actions take the full width under the sheet and the title. */
+.exam-head > :not(.stub, h1) {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 40rem) {
+  .exam-head > :not(.stub, h1) {
+    grid-column: 2;
+  }
+
+  .exam-head .stub {
+    grid-row: span 3;
+    align-self: start;
+  }
+}
+
+.notice {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.cards-section {
+  display: grid;
+  gap: var(--line);
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-body);
+  font-size: var(--step-0);
+  color: var(--ink-soft);
+}
+
+/* Term and definition side by side from tablet width, stacked on phones. */
+.card-form {
+  display: grid;
+  gap: 0.75rem 1rem;
+  align-items: end;
+}
+
+@media (min-width: 40rem) {
+  .card-form {
+    grid-template-columns: 1fr 1.4fr auto;
+  }
+
+  .card-form > .actions,
+  .card-form > .form-error {
+    grid-column: 1 / -1;
+  }
+}
+
+.card-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.card-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--rule);
+  /* An exam can hold thousands of cards; rows off screen skip layout and paint. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 4.5rem;
+}
+
+.card-row > .card-form {
+  flex-basis: 100%;
+}
+
+.card-text {
+  display: grid;
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.card-front {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.card-back {
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.row-actions {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.row-actions .link {
+  min-height: 3.5rem;
+}
+
+.danger-zone {
+  padding-block-start: var(--line);
+  border-top: 1px solid var(--rule);
+}
+
+.link-danger {
+  color: var(--margin-red);
+  min-height: 3.5rem;
+}
+
+.field textarea {
+  min-height: calc(var(--line) * 8);
+  padding: 0 0.75rem;
+  border: 0;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+  /* The paste box is ruled like the page around it. */
+  background-color: rgb(255 255 255 / 0.85);
+  background-image: linear-gradient(to bottom, transparent calc(var(--line) - 1px), var(--rule) 0);
+  background-size: 100% var(--line);
+  background-attachment: local;
+  color: var(--ink);
+  font: inherit;
+  font-size: max(1rem, var(--step-0));
+  line-height: var(--line);
+  resize: vertical;
+}
+
+.field textarea::placeholder {
+  color: var(--ink-soft);
+  opacity: 0.8;
+}
+
+.field .file-input {
+  min-height: 3.5rem;
+  padding: 0.5rem 0;
+  border: 0;
+  background: none;
+}
+
+.file-input::file-selector-button {
+  min-height: 3rem;
+  margin-inline-end: 1rem;
+  padding-inline: 1.25rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sheet);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.preview {
+  display: grid;
+  gap: var(--line);
+}
+
+.row-errors {
+  display: grid;
+  gap: 0.5rem;
+  padding-inline-start: 1rem;
+  border-inline-start: 4px solid var(--margin-red);
+}
+
+.row-errors ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  color: var(--margin-red);
+  font-weight: 700;
+}
+
+.preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: rgb(255 255 255 / 0.85);
+}
+
+.preview-table th,
+.preview-table td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: start;
+  vertical-align: top;
+  /* Unlike "anywhere", only breaks a word that cannot fit, so "פוטוסינתזה" stays whole. */
+  overflow-wrap: break-word;
+}
+
+.preview-table th {
+  border-bottom: 2px solid var(--ink);
+}
+
+.preview-row {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  width: 4rem;
+}
+
+.preview-table tbody tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 2.75rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .button,
   .profile-tag,
+  .stub,
+  .tab,
+  .choice span,
   .dialog[open] {
     transition: none;
   }

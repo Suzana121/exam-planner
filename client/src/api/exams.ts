@@ -1,0 +1,93 @@
+import { apiFetch } from './client';
+
+/** Mirrors ExamBody in server/src/routes/exams.ts. */
+export interface Exam {
+  id: string;
+  /** The learner the exam belongs to. */
+  ownerId: string;
+  title: string;
+  /** YYYY-MM-DD */
+  examDate: string;
+  dailyMinutes: number;
+  /** 0 on the exam day, negative after it. Counted in the app's time zone, by the server. */
+  daysLeft: number;
+}
+
+export interface ExamListItem extends Exam {
+  cardCount: number;
+}
+
+/** Mirrors CardBody in server/src/routes/cards.ts. */
+export interface Card {
+  id: string;
+  front: string;
+  back: string;
+}
+
+export interface ExamInput {
+  title: string;
+  examDate: string;
+  dailyMinutes: number;
+}
+
+export type CardText = Omit<Card, 'id'>;
+
+/** Mirrors ImportPreview in server/src/exams/import/plan.ts. */
+export interface ImportPreview {
+  cards: (CardText & { row: number })[];
+  errors: { row: number; message: string }[];
+  duplicates: { row: number; message: string }[];
+}
+
+/** Mirrors server/src/exams/schemas.ts. */
+export const LIMITS = { titleMax: 100, cardTextMax: 500 } as const;
+
+const examPath = (id: string) => `/api/exams/${encodeURIComponent(id)}`;
+const cardsPath = (examId: string) => `${examPath(examId)}/cards`;
+
+/** Without `learnerId`, the active profile's exams. */
+export const listExams = (learnerId: string | undefined, signal?: AbortSignal) =>
+  apiFetch<{ exams: ExamListItem[] }>(
+    learnerId ? `/api/exams?learnerId=${encodeURIComponent(learnerId)}` : '/api/exams',
+    { signal },
+  );
+
+export const getExam = (id: string, signal?: AbortSignal) =>
+  apiFetch<{ exam: Exam }>(examPath(id), { signal });
+
+export const createExam = (body: ExamInput & { learnerId?: string }) =>
+  apiFetch<{ exam: Exam }>('/api/exams', { method: 'POST', json: body });
+
+export const updateExam = (id: string, body: Partial<ExamInput>) =>
+  apiFetch<{ exam: Exam }>(examPath(id), { method: 'PATCH', json: body });
+
+export const deleteExam = (id: string) => apiFetch<void>(examPath(id), { method: 'DELETE' });
+
+export const listCards = (examId: string, signal?: AbortSignal) =>
+  apiFetch<{ cards: Card[] }>(cardsPath(examId), { signal });
+
+export const addCard = (examId: string, body: CardText) =>
+  apiFetch<{ card: Card }>(cardsPath(examId), { method: 'POST', json: body });
+
+export const updateCard = (examId: string, cardId: string, body: Partial<CardText>) =>
+  apiFetch<{ card: Card }>(`${cardsPath(examId)}/${encodeURIComponent(cardId)}`, {
+    method: 'PATCH',
+    json: body,
+  });
+
+export const deleteCard = (examId: string, cardId: string) =>
+  apiFetch<void>(`${cardsPath(examId)}/${encodeURIComponent(cardId)}`, { method: 'DELETE' });
+
+/** Pasted text, or a FormData with one `file`. */
+export type ImportSource = { text: string } | FormData;
+
+const importRequest = (source: ImportSource) =>
+  source instanceof FormData
+    ? { method: 'POST' as const, body: source }
+    : { method: 'POST' as const, json: source };
+
+export const previewImport = (examId: string, source: ImportSource) =>
+  apiFetch<ImportPreview>(`${cardsPath(examId)}/import?dryRun=true`, importRequest(source));
+
+export const saveImport = (examId: string, source: ImportSource) =>
+  apiFetch<ImportPreview & { added: number }>(`${cardsPath(examId)}/import`, importRequest(source));

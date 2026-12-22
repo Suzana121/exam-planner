@@ -29,7 +29,9 @@ export interface SessionCookie {
 
 /**
  * httpOnly keeps the token away from page scripts. SameSite=Lax stops other sites from sending
- * it with their POSTs, which (with JSON-only bodies) is our CSRF protection.
+ * it with their POSTs, which (with JSON bodies) is our CSRF protection. The card import also
+ * takes multipart uploads, which a form on a same-site subdomain could send; before deploy,
+ * check the Origin header there (see CLAUDE.md, stage 7).
  */
 export function createSessionCookie({ secure }: { secure: boolean }): SessionCookie {
   const options: CookieOptions = { httpOnly: true, sameSite: 'lax', secure, path: '/' };

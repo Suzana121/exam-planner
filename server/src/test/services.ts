@@ -1,9 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import type { Services } from '../app.js';
+import type { Services, StudyServices } from '../app.js';
 import { createPasswordHasher } from '../auth/passwords.js';
 import { createSessionCookie } from '../auth/session.js';
 import { createTokenService } from '../auth/tokens.js';
+import type { CalendarDay } from '../calendar/day.js';
+import type { Card, CardRepository, CardText, Exam, ExamRepository } from '../exams/repository.js';
 import type { User, UserRepository } from '../users/repository.js';
+
+/** The fixed "today" of route tests. */
+export const TEST_TODAY = '2026-12-22' as CalendarDay;
 
 /** Same contract as the Prisma repository, kept in a Map. */
 export function createInMemoryUserRepository(): UserRepository {
@@ -43,6 +48,81 @@ export function createInMemoryUserRepository(): UserRepository {
   return repository;
 }
 
+/** Same contracts as the Prisma repositories, kept in Maps that share one card store. */
+export function createInMemoryStudyRepositories(): Pick<StudyServices, 'exams' | 'cards'> {
+  const exams = new Map<string, Exam>();
+  const cards = new Map<string, Card>();
+  let clock = Date.now();
+  // Strictly increasing, so "oldest first" is deterministic within one test.
+  const tick = () => new Date(clock++);
+
+  const cardsOf = (examId: string) =>
+    [...cards.values()]
+      .filter((card) => card.examId === examId)
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+
+  function insertCards(examId: string, texts: CardText[]): Card[] {
+    const created = texts.map(({ front, back }) => ({
+      id: randomUUID(),
+      examId,
+      front,
+      back,
+      createdAt: tick(),
+    }));
+    for (const card of created) cards.set(card.id, card);
+    return created;
+  }
+
+  const examRepository: ExamRepository = {
+    listByOwner: async (ownerId) =>
+      [...exams.values()]
+        .filter((exam) => exam.ownerId === ownerId)
+        .sort(
+          (a, b) =>
+            a.examDate.localeCompare(b.examDate) || a.createdAt.getTime() - b.createdAt.getTime(),
+        )
+        .map((exam) => ({ ...exam, cardCount: cardsOf(exam.id).length })),
+    findById: async (id) => exams.get(id) ?? null,
+    create: async (data) => {
+      const exam: Exam = { id: randomUUID(), createdAt: tick(), ...data };
+      exams.set(exam.id, exam);
+      return exam;
+    },
+    update: async (id, data) => {
+      const exam = exams.get(id);
+      if (!exam) return null;
+      const updated = { ...exam, ...data };
+      exams.set(id, updated);
+      return updated;
+    },
+    delete: async (id) => {
+      for (const card of cardsOf(id)) cards.delete(card.id);
+      return exams.delete(id);
+    },
+  };
+
+  const cardRepository: CardRepository = {
+    listByExam: async (examId) => cardsOf(examId),
+    count: async (examId) => cardsOf(examId).length,
+    create: async (examId, text) => (exams.has(examId) ? insertCards(examId, [text])[0]! : null),
+    addMany: async (examId, pick) => {
+      if (!exams.has(examId)) return null;
+      // Pick first, so a picker that throws leaves nothing behind, as a rolled-back transaction.
+      return insertCards(examId, pick(cardsOf(examId))).length;
+    },
+    update: async (examId, cardId, data) => {
+      const card = cards.get(cardId);
+      if (card?.examId !== examId) return null;
+      const updated = { ...card, ...data };
+      cards.set(cardId, updated);
+      return updated;
+    },
+    delete: async (examId, cardId) => cards.get(cardId)?.examId === examId && cards.delete(cardId),
+  };
+
+  return { exams: examRepository, cards: cardRepository };
+}
+
 /**
  * Real bcrypt (at its minimum cost) and real JWTs, with users kept in memory.
  * Tests exercise the same code paths as production, minus the database.
@@ -58,5 +138,6 @@ export function createTestServices(overrides: Partial<Services['auth']> = {}): S
       rateLimit: { windowMs: 60_000, limit: 100 },
       ...overrides,
     },
+    study: { ...createInMemoryStudyRepositories(), today: () => TEST_TODAY },
   };
 }

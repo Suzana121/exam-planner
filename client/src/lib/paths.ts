@@ -1,0 +1,13 @@
+const learnerQuery = (learnerId: string) => `?learner=${encodeURIComponent(learnerId)}`;
+
+/** The exams list of a learner: the home page, or a child's list for their guardian. */
+export function examsListPath(learnerId: string, activeUserId: string): string {
+  return learnerId === activeUserId ? '/' : `/${learnerQuery(learnerId)}`;
+}
+
+/** The form for a new exam, for the active profile or (from a guardian) for a child. */
+export function newExamPath(learnerId: string, activeUserId: string): string {
+  return learnerId === activeUserId ? '/exams/new' : `/exams/new${learnerQuery(learnerId)}`;
+}
+
+export const examPath = (examId: string) => `/exams/${encodeURIComponent(examId)}`;

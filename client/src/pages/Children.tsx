@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { addChild, removeChild, type Profile } from '../api/auth';
 import { useAuth, useSession } from '../auth/AuthContext';
+import { ConfirmAction } from '../components/ConfirmAction';
 import { Field } from '../components/Field';
 import { FormError } from '../components/FormError';
 import { Masthead } from '../components/Masthead';
@@ -74,33 +75,20 @@ function ChildRow({ child }: { child: Profile }) {
   const { refresh } = useAuth();
   const [confirming, setConfirming] = useState(false);
 
-  const [state, remove, removing] = useFormAction(async () => {
-    await removeChild(child.id);
-    await refresh();
-  });
-
   return (
     <li className="child-row">
       <span className="child-name">{child.displayName}</span>
       {confirming ? (
-        <form action={remove} className="child-confirm">
-          <p>להסיר את {child.displayName}? גם המבחנים והכרטיסיות של הפרופיל יימחקו.</p>
-          <div className="actions">
-            <button type="submit" className="button button-danger" disabled={removing}>
-              {removing ? 'מסירים…' : 'הסרה'}
-            </button>
-            {/* The "remove" button that had focus is gone; the safe choice takes it. */}
-            <button
-              type="button"
-              className="button button-quiet"
-              autoFocus
-              onClick={() => setConfirming(false)}
-            >
-              ביטול
-            </button>
-          </div>
-          <FormError message={state.error} />
-        </form>
+        <ConfirmAction
+          prompt={`להסיר את ${child.displayName}? גם המבחנים והכרטיסיות של הפרופיל יימחקו.`}
+          confirmLabel="הסרה"
+          pendingLabel="מסירים…"
+          onConfirm={async () => {
+            await removeChild(child.id);
+            await refresh();
+          }}
+          onCancel={() => setConfirming(false)}
+        />
       ) : (
         <button type="button" className="button button-quiet" onClick={() => setConfirming(true)}>
           הסרה

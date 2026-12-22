@@ -32,14 +32,18 @@ npm run dev
 
 Open http://localhost:5173. The API runs on http://localhost:4000 (`GET /api/health`).
 
+"Today" follows `APP_TIMEZONE` (default `Asia/Jerusalem`). Spreadsheet import uses SheetJS, which
+`npm install` fetches from its official CDN (`cdn.sheetjs.com`), as SheetJS documents. A sample
+file to import is at `client/public/sample-cards.csv`.
+
 ## Tests
 
 ```bash
 npm test
 ```
 
-Route tests run without a database: they use an in-memory user repository, with real bcrypt and
-real JWTs. The Prisma repository has its own tests that run against a separate database:
+Route tests run without a database: they use in-memory repositories, with real bcrypt and real
+JWTs. The Prisma repositories have their own tests that run against a separate database:
 
 ```bash
 docker compose exec db psql -U exam -d exam_planner -c "CREATE DATABASE exam_planner_test"

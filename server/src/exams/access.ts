@@ -1,0 +1,46 @@
+import { AppError } from '../http/errors.js';
+import { isChild, type User, type UserRepository } from '../users/repository.js';
+import type { Exam, ExamRepository } from './repository.js';
+
+// "Not found" also for exams that exist but belong to someone else, so ids reveal nothing.
+export const EXAM_NOT_FOUND = 'המבחן הזה לא נמצא. חזרו לרשימת המבחנים ובחרו אותו משם.';
+const LEARNER_NOT_FOUND = 'הפרופיל הזה לא נמצא. בחרו פרופיל מהמשפחה שלכם.';
+
+/**
+ * Who may see and change a learner's exams: the learner, and the learner's guardian.
+ * A child never reaches a sibling's exams; a guardian never reaches another family's.
+ */
+export function createExamAccess({
+  exams,
+  users,
+}: {
+  exams: ExamRepository;
+  users: UserRepository;
+}) {
+  async function canManage(viewer: User, learnerId: string): Promise<boolean> {
+    if (learnerId === viewer.id) return true;
+    if (isChild(viewer)) return false;
+    const learner = await users.findById(learnerId);
+    return learner?.parentId === viewer.id;
+  }
+
+  return {
+    /** The learner whose exams a request is about: the viewer, unless they name their child. */
+    async learnerId(viewer: User, requested: string | undefined): Promise<string> {
+      const learnerId = requested ?? viewer.id;
+      if (!(await canManage(viewer, learnerId))) throw new AppError(404, LEARNER_NOT_FOUND);
+      return learnerId;
+    },
+
+    /** The exam, if the viewer may manage it. */
+    async exam(viewer: User, examId: string): Promise<Exam> {
+      const exam = await exams.findById(examId);
+      if (!exam || !(await canManage(viewer, exam.ownerId))) {
+        throw new AppError(404, EXAM_NOT_FOUND);
+      }
+      return exam;
+    },
+  };
+}
+
+export type ExamAccess = ReturnType<typeof createExamAccess>;

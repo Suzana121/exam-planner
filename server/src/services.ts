@@ -2,7 +2,12 @@ import type { Services } from './app.js';
 import { createPasswordHasher } from './auth/passwords.js';
 import { createSessionCookie, SESSION_MAX_AGE_SECONDS } from './auth/session.js';
 import { createTokenService } from './auth/tokens.js';
+import { todayIn } from './calendar/day.js';
 import type { Env } from './config/env.js';
+import {
+  createPrismaCardRepository,
+  createPrismaExamRepository,
+} from './exams/prismaRepository.js';
 import type { PrismaClient } from './generated/prisma/client.js';
 import { createPrismaUserRepository } from './users/prismaRepository.js';
 
@@ -23,6 +28,11 @@ export function buildServices(env: Env, prisma: PrismaClient): Services {
       tokens: createTokenService(env.JWT_SECRET, SESSION_MAX_AGE_SECONDS),
       cookie: createSessionCookie({ secure: env.NODE_ENV === 'production' }),
       rateLimit: { windowMs: FIFTEEN_MINUTES, limit: 10 },
+    },
+    study: {
+      exams: createPrismaExamRepository(prisma),
+      cards: createPrismaCardRepository(prisma),
+      today: () => todayIn(env.APP_TIMEZONE, new Date()),
     },
   };
 }

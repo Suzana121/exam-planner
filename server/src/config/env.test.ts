@@ -11,6 +11,11 @@ describe('loadEnv', () => {
     expect(loadEnv(valid)).toMatchObject({ PORT: 4000, NODE_ENV: 'development' });
   });
 
+  it('defaults the time zone to Israel and rejects unknown zones', () => {
+    expect(loadEnv(valid).APP_TIMEZONE).toBe('Asia/Jerusalem');
+    expect(() => loadEnv({ ...valid, APP_TIMEZONE: 'Mars/Olympus' })).toThrow(/APP_TIMEZONE/);
+  });
+
   it('prefers API_PORT over PORT', () => {
     expect(loadEnv({ ...valid, PORT: '5173', API_PORT: '4000' }).PORT).toBe(4000);
   });
