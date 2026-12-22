@@ -105,7 +105,9 @@ function ProgressView({
           <>
             <Counts counts={counts} />
             <Activity activity={activity} />
-            {progress.forecast.length > 0 ? <Forecast forecast={progress.forecast} /> : null}
+            {progress.forecast.length > 0 ? (
+              <Forecast forecast={progress.forecast} session={session} />
+            ) : null}
           </>
         ) : (
           <div className="empty-state">
@@ -170,7 +172,13 @@ function Activity({ activity }: { activity: ExamProgress['activity'] }) {
   );
 }
 
-function Forecast({ forecast }: { forecast: ExamProgress['forecast'] }) {
+function Forecast({
+  forecast,
+  session,
+}: {
+  forecast: ExamProgress['forecast'];
+  session: StudySession;
+}) {
   return (
     <section className="progress-block" aria-labelledby="forecast-title">
       <h2 id="forecast-title">הימים הקרובים</h2>
@@ -194,6 +202,13 @@ function Forecast({ forecast }: { forecast: ExamProgress['forecast'] }) {
           ))}
         </tbody>
       </table>
+      {session.overCapacity ? (
+        <p className="progress-note">
+          השורה של היום מראה את כל מה שצריך כדי לעמוד בתוכנית. בזמן היומי נכנסות{' '}
+          {session.cards.length} כרטיסיות, ו־{session.overCapacity.deferred} עוברות למחר, אלא אם
+          ממשיכים היום עם הכול במסך התרגול.
+        </p>
+      ) : null}
       <p className="progress-note">
         החזרות של הימים הבאים יכולות לגדול: כל תשובה קובעת מתי הכרטיסייה תחזור.
       </p>
