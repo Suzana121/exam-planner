@@ -1,0 +1,86 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Grade {
+  AGAIN
+  HARD
+  GOOD
+  EASY
+}
+
+/// A learner. A user with a parentId is a child profile managed by that guardian:
+/// it has no email and signs in with a short PIN (stored hashed in passwordHash).
+model User {
+  id           String   @id @default(cuid())
+  email        String?  @unique
+  passwordHash String
+  displayName  String
+  parentId     String?
+  parent       User?    @relation("Guardianship", fields: [parentId], references: [id], onDelete: Cascade)
+  children     User[]   @relation("Guardianship")
+  exams        Exam[]
+  createdAt    DateTime @default(now())
+
+  @@index([parentId])
+}
+
+/// An exam belongs to the learner who studies for it, even when a guardian created it.
+model Exam {
+  id           String   @id @default(cuid())
+  ownerId      String
+  owner        User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title        String
+  /// Calendar day of the exam, stored at midnight UTC.
+  examDate     DateTime @db.Date
+  dailyMinutes Int      @default(15)
+  cards        Card[]
+  createdAt    DateTime @default(now())
+
+  @@index([ownerId])
+}
+
+model Card {
+  id        String     @id @default(cuid())
+  examId    String
+  exam      Exam       @relation(fields: [examId], references: [id], onDelete: Cascade)
+  front     String
+  back      String
+  state     CardState?
+  reviews   Review[]
+  createdAt DateTime   @default(now())
+
+  @@index([examId])
+}
+
+/// Spaced-repetition state of a card for the exam's learner. No row yet = a new card.
+model CardState {
+  cardId       String   @id
+  card         Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  ease         Float    @default(2.5)
+  intervalDays Int      @default(0)
+  dueDate      DateTime @db.Date
+  reps         Int      @default(0)
+  lapses       Int      @default(0)
+  introducedAt DateTime @db.Date
+
+  @@index([dueDate])
+}
+
+/// Append-only log of every answer, used for charts and streaks.
+model Review {
+  id         String   @id @default(cuid())
+  cardId     String
+  card       Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  grade      Grade
+  reviewedAt DateTime @default(now())
+
+  @@index([cardId, reviewedAt])
+}
