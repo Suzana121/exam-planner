@@ -1,3 +1,5 @@
+import { todayText } from '../lib/format';
+
 interface CountdownSheetProps {
   daysLeft: number;
   examTitle: string;
@@ -20,9 +22,7 @@ export function CountdownSheet({
         <span className="sheet-unit">ימים עד {examTitle}</span>
       </div>
       <figcaption className="sheet-today">
-        <mark>
-          היום: {cardsToday} כרטיסיות, בערך {minutesToday} דקות
-        </mark>
+        <mark>היום: {todayText(cardsToday, minutesToday)}</mark>
       </figcaption>
     </figure>
   );

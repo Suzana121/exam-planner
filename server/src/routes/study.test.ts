@@ -70,6 +70,7 @@ describe('GET /api/exams/:id/session', () => {
       minutes: 1,
       answeredToday: 0,
       overCapacity: null,
+      totalCards: 4,
     });
   });
 

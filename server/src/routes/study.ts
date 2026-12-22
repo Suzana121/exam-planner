@@ -76,7 +76,8 @@ export function studyRouter({ cards, progress, access, today }: StudyDeps): Rout
         const { id, front, back } = byId.get(cardId)!;
         return { id, front, back, kind };
       });
-      res.json({ session: { ...session, cards: cardsOut } });
+      // `totalCards` tells "nothing due today" apart from "no cards yet".
+      res.json({ session: { ...session, cards: cardsOut, totalCards: deck.cards.length } });
     },
   );
 

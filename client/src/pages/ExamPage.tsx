@@ -12,6 +12,7 @@ import {
   type CardText,
   type Exam,
 } from '../api/exams';
+import { getStudySession } from '../api/study';
 import { useSession } from '../auth/AuthContext';
 import { ConfirmAction } from '../components/ConfirmAction';
 import { DaysStub } from '../components/DaysStub';
@@ -21,8 +22,8 @@ import { Masthead } from '../components/Masthead';
 import { PageStatus } from '../components/PageStatus';
 import { textOf, useFormAction } from '../hooks/useFormAction';
 import { useLoad } from '../hooks/useLoad';
-import { daysLeftText, formatDay } from '../lib/format';
-import { examsListPath } from '../lib/paths';
+import { daysLeftText, formatDay, todayText } from '../lib/format';
+import { examsListPath, practicePath } from '../lib/paths';
 
 type CardsUpdate = (update: (cards: Card[]) => Card[]) => void;
 
@@ -83,6 +84,14 @@ export function ExamPage() {
           </div>
         </header>
 
+        {cards.length > 0 && exam.daysLeft >= 0 ? (
+          <TodayPractice
+            examId={exam.id}
+            cardCount={cards.length}
+            learnerName={isOwn ? null : ownerName}
+          />
+        ) : null}
+
         {typeof notice === 'string' ? (
           <p className="notice" role="status">
             {notice}
@@ -113,6 +122,46 @@ export function ExamPage() {
         <DeleteExam exam={exam} />
       </section>
     </main>
+  );
+}
+
+/**
+ * Today's practice: the way in for the learner, a look at today's plan for the guardian.
+ * Loads on its own (and again when cards are added), so the page never waits for it.
+ */
+function TodayPractice({
+  examId,
+  cardCount,
+  learnerName,
+}: {
+  examId: string;
+  cardCount: number;
+  learnerName: string | null;
+}) {
+  const [load] = useLoad(
+    (signal) => getStudySession(examId, false, signal),
+    `${examId}:${cardCount}`,
+  );
+  const session = load.status === 'ready' ? load.data.session : null;
+  const who = learnerName === null ? 'היום' : `היום ל${learnerName}`;
+  // A blank line holds the place while it loads, so the page does not jump.
+  const summary = session
+    ? session.cards.length > 0
+      ? `${who}: ${todayText(session.cards.length, session.minutes)}.`
+      : `${who}: אין עוד מה לתרגל.`
+    : '\u00a0';
+
+  return (
+    <div className="today-practice">
+      {learnerName === null ? (
+        <Link to={practicePath(examId)} className="button button-today">
+          {session?.phase === 'examDay' ? 'מבט אחרון לפני המבחן' : 'לתרגול של היום'}
+        </Link>
+      ) : null}
+      <p className="today-practice-meta" aria-live="polite">
+        {summary}
+      </p>
+    </div>
   );
 }
 

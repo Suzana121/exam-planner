@@ -607,6 +607,9 @@ a {
 }
 
 .exam-list {
+  /* Shared by the row and the practice button that lines up with the row's text. */
+  --stub-width: 4.5rem;
+  --row-gap: 1.25rem;
   display: grid;
   margin: 0;
   padding: 0;
@@ -618,7 +621,7 @@ a {
 .exam-row {
   display: flex;
   align-items: center;
-  gap: 1.25rem;
+  gap: var(--row-gap);
   min-height: 6rem;
   padding-block: 0.75rem;
   border-bottom: 1px solid var(--rule);
@@ -674,7 +677,7 @@ mark {
   flex: none;
   display: grid;
   justify-items: center;
-  width: 4.5rem;
+  width: var(--stub-width, 4.5rem);
   padding-block-end: 0.35rem;
   border: 2px solid var(--ink);
   border-radius: var(--radius-sheet);
@@ -1007,4 +1010,475 @@ mark {
   .dialog[open] {
     transition: none;
   }
+}
+
+/* ---- Stage 5: daily practice ---- */
+
+/* The highlighter marks what to do today, so the way into today's practice wears it. */
+.button-today {
+  background: var(--highlighter);
+  color: var(--ink);
+}
+
+.button-today:hover:not(:disabled) {
+  background: #ecd94a;
+  border-color: var(--ink);
+}
+
+.exam-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.exam-item .exam-row {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+
+.exam-practice {
+  flex: none;
+  padding-inline: 1.25rem;
+}
+
+/* Phones: the button goes under the exam's text, so the title keeps its width. */
+@media (max-width: 30rem) {
+  .exam-item {
+    flex-wrap: wrap;
+    gap: 0;
+    padding-block-end: 0.75rem;
+  }
+
+  .exam-practice {
+    margin-inline-start: calc(var(--stub-width) + var(--row-gap));
+  }
+}
+
+.today-practice {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.today-practice-meta {
+  color: var(--ink-soft);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-page {
+  grid-template-rows: auto 1fr;
+}
+
+.practice-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding-block: var(--line) 0.5rem;
+}
+
+.practice-progress {
+  display: grid;
+  justify-items: end;
+  gap: 0.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-track {
+  display: block;
+  width: 8rem;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--rule);
+  overflow: hidden;
+}
+
+/* Fills from the start (right) side, like the writing. */
+.practice-fill {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transform-origin: right;
+  transition: transform 240ms ease-out;
+}
+
+.practice-intro,
+.practice-notice {
+  display: grid;
+  gap: var(--line);
+  align-content: start;
+  justify-items: start;
+  max-width: 34rem;
+  padding-block: var(--line) calc(var(--line) * 3);
+}
+
+.practice-intro h1,
+.practice-notice h1,
+.practice-finish h1 {
+  font-size: var(--step-3);
+  line-height: calc(var(--line) * 1.75);
+}
+
+.practice-intro-exam {
+  margin-block-start: calc(var(--line) * -1);
+  color: var(--ink-soft);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.practice-today {
+  font-size: var(--step-1);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-over {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+  padding-inline-start: 1rem;
+  border-inline-start: 4px solid var(--rule);
+}
+
+.practice-start {
+  min-width: 14rem;
+}
+
+.practice-wait {
+  padding-block: calc(var(--line) * 2);
+}
+
+.practice-problem {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding-inline-start: 1rem;
+  border-inline-start: 4px solid var(--margin-red);
+}
+
+.practice-problem p {
+  font-weight: 700;
+}
+
+/* The card and its buttons. On phones the buttons sit at the bottom, under the thumb. */
+.practice-stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--line);
+  justify-self: center;
+  width: min(100%, 40rem);
+  padding-block-start: var(--line);
+  perspective: 1600px;
+}
+
+/* An index card: a red line under the top margin, faint blue rules below it. */
+.flashcard {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.flashcard[data-revealed='true'] {
+  transform: rotateY(180deg);
+}
+
+.flashcard-face {
+  grid-area: 1 / 1;
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  min-height: 15rem;
+  padding: 3.75rem clamp(1rem, 5vw, 2rem) calc(var(--line) * 1.5);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sheet);
+  background-color: #fff;
+  background-image:
+    linear-gradient(var(--margin-red), var(--margin-red)),
+    linear-gradient(to bottom, transparent calc(var(--line) - 1px), var(--rule) 0);
+  background-size:
+    100% 2px,
+    100% var(--line);
+  background-position:
+    0 2.75rem,
+    0 2.75rem;
+  background-repeat: no-repeat, repeat;
+  text-align: center;
+  backface-visibility: hidden;
+}
+
+.flashcard-back {
+  transform: rotateY(180deg);
+}
+
+.flashcard-kind {
+  position: absolute;
+  inset-block-start: 0.6rem;
+  inset-inline-start: 1rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.flashcard-text,
+.flashcard-question {
+  max-width: 30em;
+  white-space: pre-line;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+}
+
+.flashcard-front .flashcard-text {
+  font-family: var(--font-display);
+  font-size: var(--step-3);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.flashcard-question {
+  color: var(--ink-soft);
+  font-size: 1rem;
+}
+
+.flashcard-back .flashcard-text {
+  font-size: var(--step-1);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.flashcard[data-size='medium'] .flashcard-front .flashcard-text {
+  font-size: var(--step-1);
+  line-height: 1.5;
+}
+
+/* Long cards (up to 500 characters) read better as a paragraph than as a centered poster. */
+.flashcard[data-size='long'] .flashcard-face {
+  justify-items: stretch;
+  text-align: start;
+}
+
+.flashcard[data-size='long'] .flashcard-text {
+  font-family: var(--font-body);
+  font-size: var(--step-0);
+  font-weight: 400;
+  line-height: var(--line);
+}
+
+.practice-actions {
+  position: sticky;
+  bottom: 0;
+  margin-block-start: auto;
+  padding-block: 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+  background: var(--paper);
+}
+
+@media (min-width: 52rem) {
+  .practice-actions {
+    position: static;
+    margin-block-start: 0;
+    background: none;
+  }
+}
+
+.reveal {
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 4rem;
+  font-size: var(--step-1);
+}
+
+.grades {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.grades legend {
+  margin-block-end: 0.5rem;
+  padding: 0;
+  font-weight: 700;
+}
+
+/* The colored top edge repeats the words; the words carry the meaning. */
+.grade {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.125rem;
+  min-height: 4.5rem;
+  padding: 0.5rem 0.25rem;
+  border: 2px solid var(--ink);
+  border-top-width: 6px;
+  border-radius: var(--radius-sheet);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform 120ms ease-out,
+    background-color 120ms ease-out;
+}
+
+.grade:hover {
+  background: var(--paper);
+}
+
+.grade:active {
+  transform: scale(0.97);
+}
+
+.grade[data-grade='AGAIN'] {
+  border-top-color: var(--margin-red);
+}
+
+.grade[data-grade='HARD'] {
+  border-top-color: var(--ink-soft);
+}
+
+.grade[data-grade='EASY'] {
+  border-top-color: var(--ok);
+}
+
+.grade-label {
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  line-height: 1.2;
+}
+
+.grade-hint {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.2;
+}
+
+/* Keyboard shortcuts, shown only where there is a keyboard and a mouse. */
+.key-hint {
+  display: none;
+  min-width: 1.5em;
+  padding: 0 0.35em;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.5;
+  opacity: 0.7;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .key-hint {
+    display: inline-block;
+  }
+}
+
+.grade .key-hint {
+  position: absolute;
+  inset-block-start: 0.35rem;
+  inset-inline-end: 0.4rem;
+}
+
+/* The finish: today's sheet tears off the pad, tomorrow's is under it. */
+.practice-finish {
+  display: grid;
+  gap: calc(var(--line) * 1.5);
+  align-content: center;
+  padding-block: var(--line) calc(var(--line) * 3);
+}
+
+@media (min-width: 52rem) {
+  .practice-finish {
+    grid-template-columns: 1fr 1.2fr;
+    align-items: center;
+  }
+}
+
+.practice-finish-copy {
+  display: grid;
+  gap: var(--line);
+  justify-items: start;
+}
+
+.practice-finish h1:focus {
+  outline: none;
+}
+
+.tear {
+  display: grid;
+  justify-self: center;
+  width: min(100%, 18rem);
+}
+
+.tear > .sheet {
+  grid-area: 1 / 1;
+  width: 100%;
+}
+
+.sheet-number[data-word='true'] {
+  font-size: var(--step-3);
+  padding-block: 1.5rem;
+}
+
+.tear-torn {
+  transform-origin: 0 0;
+  animation: tear-away 820ms cubic-bezier(0.55, 0, 0.8, 0.4) 450ms forwards;
+}
+
+@keyframes tear-away {
+  0% {
+    transform: rotate(-1.5deg);
+  }
+  20% {
+    transform: rotate(-5deg) translateY(0.25rem);
+  }
+  100% {
+    transform: translate(-1.5rem, 26rem) rotate(-24deg);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flashcard,
+  .grade,
+  .practice-fill {
+    transition: none;
+  }
+
+  /* No turning: the answer side simply takes the front's place. */
+  .flashcard[data-revealed='true'] {
+    transform: none;
+  }
+
+  .flashcard-back {
+    transform: none;
+  }
+
+  .flashcard[data-revealed='false'] .flashcard-back,
+  .flashcard[data-revealed='true'] .flashcard-front {
+    visibility: hidden;
+  }
+
+  /* Tomorrow's sheet is simply there. */
+  .tear-torn {
+    display: none;
+  }
+}
+
+.practice-note {
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.practice-exit {
+  flex-basis: 100%;
 }

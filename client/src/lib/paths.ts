@@ -11,3 +11,6 @@ export function newExamPath(learnerId: string, activeUserId: string): string {
 }
 
 export const examPath = (examId: string) => `/exams/${encodeURIComponent(examId)}`;
+
+export const practicePath = (examId: string) => `${examPath(examId)}/practice`;
+export const importPath = (examId: string) => `${examPath(examId)}/import`;

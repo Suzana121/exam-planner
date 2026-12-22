@@ -8,6 +8,7 @@ import { EditExam, NewExam } from './pages/ExamForm';
 import { Home } from './pages/Home';
 import { Landing } from './pages/Landing';
 import { Login } from './pages/Login';
+import { PracticePage } from './pages/Practice';
 import { Profiles } from './pages/Profiles';
 import { Register } from './pages/Register';
 
@@ -37,6 +38,7 @@ export default function App() {
             <Route path="exams/new" element={<NewExam />} />
             <Route path="exams/:examId" element={<ExamPage />} />
             <Route path="exams/:examId/edit" element={<EditExam />} />
+            <Route path="exams/:examId/practice" element={<PracticePage />} />
             <Route
               path="exams/:examId/import"
               element={

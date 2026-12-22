@@ -42,7 +42,9 @@ export interface ImportPreview {
 /** Mirrors server/src/exams/schemas.ts. */
 export const LIMITS = { titleMax: 100, cardTextMax: 500 } as const;
 
-const examPath = (id: string) => `/api/exams/${encodeURIComponent(id)}`;
+/** The API path of one exam; study routes hang off it too. */
+export const examApiPath = (id: string) => `/api/exams/${encodeURIComponent(id)}`;
+const examPath = examApiPath;
 const cardsPath = (examId: string) => `${examPath(examId)}/cards`;
 
 /** Without `learnerId`, the active profile's exams. */

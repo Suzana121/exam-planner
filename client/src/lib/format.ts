@@ -70,3 +70,30 @@ export function localToday(): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
+
+/** How many cards, when there is at least one: "כרטיסייה אחת", "12 כרטיסיות". */
+export const cardsText = (count: number) =>
+  counted(count, { zero: '', one: 'כרטיסייה אחת', many: (n) => `${n} כרטיסיות` });
+
+/** "בערך דקה", "בערך 12 דקות". */
+export const aboutMinutesText = (minutes: number) =>
+  counted(Math.max(minutes, 1), { zero: '', one: 'בערך דקה', many: (n) => `בערך ${n} דקות` });
+
+/** What today's practice holds, for the exam page and the practice screen. */
+export const todayText = (cards: number, minutes: number) =>
+  `${cardsText(cards)}, ${aboutMinutesText(minutes)}`;
+
+/** How many days will be left tomorrow, said after today's practice. */
+export const tomorrowText = (daysLeft: number) =>
+  counted(daysLeft - 1, {
+    zero: 'מחר המבחן. בבוקר אפשר להעיף מבט אחרון.',
+    one: 'מחר ממשיכים, ויישאר עוד יום אחד למבחן.',
+    many: (n) => `מחר ממשיכים, ויישארו עוד ${n} ימים למבחן.`,
+  });
+
+/** What a tear-off calendar sheet shows: the days left, or a word on the day itself and after. */
+export function sheetOf(daysLeft: number): { big: string; unit?: string } {
+  if (daysLeft < 0) return { big: '✓', unit: 'עבר' };
+  if (daysLeft === 0) return { big: 'היום' };
+  return { big: String(daysLeft), unit: daysLeft === 1 ? 'יום' : 'ימים' };
+}

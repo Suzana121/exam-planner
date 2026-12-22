@@ -1,9 +1,4 @@
-/** What the sheet shows: the number of days, or a word on the day itself and after it. */
-function sheetOf(daysLeft: number): { big: string; unit?: string } {
-  if (daysLeft < 0) return { big: '✓', unit: 'עבר' };
-  if (daysLeft === 0) return { big: 'היום' };
-  return { big: String(daysLeft), unit: daysLeft === 1 ? 'יום' : 'ימים' };
-}
+import { sheetOf } from '../lib/format';
 
 /**
  * A small tear-off calendar sheet with the days left: the countdown sheet's little sibling,

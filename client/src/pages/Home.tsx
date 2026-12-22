@@ -7,7 +7,7 @@ import { FormError } from '../components/FormError';
 import { SignedInMasthead } from '../components/SignedInMasthead';
 import { useLoad } from '../hooks/useLoad';
 import { cardCountText, daysLeftText, formatDay } from '../lib/format';
-import { examPath, examsListPath, newExamPath } from '../lib/paths';
+import { examPath, examsListPath, newExamPath, practicePath } from '../lib/paths';
 
 /**
  * The signed-in home: the exams of the active profile. A guardian can switch to the list of
@@ -61,7 +61,7 @@ export function Home() {
           <>
             <ul className="exam-list">
               {exams.data.exams.map((exam) => (
-                <ExamRow key={exam.id} exam={exam} />
+                <ExamRow key={exam.id} exam={exam} canPractice={!learnerId} />
               ))}
             </ul>
             <Link to={newExam} className="button button-quiet exams-add">
@@ -74,9 +74,9 @@ export function Home() {
   );
 }
 
-function ExamRow({ exam }: { exam: ExamListItem }) {
+function ExamRow({ exam, canPractice }: { exam: ExamListItem; canPractice: boolean }) {
   return (
-    <li>
+    <li className="exam-item">
       <Link to={examPath(exam.id)} className="exam-row">
         <DaysStub daysLeft={exam.daysLeft} />
         <span className="exam-row-text">
@@ -89,6 +89,15 @@ function ExamRow({ exam }: { exam: ExamListItem }) {
           <span className="exam-row-meta">{cardCountText(exam.cardCount)}</span>
         </span>
       </Link>
+      {canPractice && exam.cardCount > 0 && exam.daysLeft >= 0 ? (
+        <Link
+          to={practicePath(exam.id)}
+          className="button button-today exam-practice"
+          aria-label={`תרגול ב${exam.title}`}
+        >
+          תרגול
+        </Link>
+      ) : null}
     </li>
   );
 }
