@@ -1,17 +1,12 @@
 import { createApp } from './app.js';
 import { loadEnv } from './config/env.js';
 import { createPrismaClient } from './db.js';
+import { buildServices } from './services.js';
 
 const env = loadEnv();
 const prisma = createPrismaClient(env.DATABASE_URL);
 
-const app = createApp({
-  health: {
-    pingDatabase: async () => {
-      await prisma.$queryRaw`SELECT 1`;
-    },
-  },
-});
+const app = createApp(buildServices(env, prisma));
 
 const server = app.listen(env.PORT, (err) => {
   if (err) {

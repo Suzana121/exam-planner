@@ -1,0 +1,28 @@
+import type { Services } from './app.js';
+import { createPasswordHasher } from './auth/passwords.js';
+import { createSessionCookie, SESSION_MAX_AGE_SECONDS } from './auth/session.js';
+import { createTokenService } from './auth/tokens.js';
+import type { Env } from './config/env.js';
+import type { PrismaClient } from './generated/prisma/client.js';
+import { createPrismaUserRepository } from './users/prismaRepository.js';
+
+const BCRYPT_ROUNDS = 12;
+const FIFTEEN_MINUTES = 15 * 60 * 1000;
+
+/** The one place where the real implementations are chosen. Tests build their own. */
+export function buildServices(env: Env, prisma: PrismaClient): Services {
+  return {
+    health: {
+      pingDatabase: async () => {
+        await prisma.$queryRaw`SELECT 1`;
+      },
+    },
+    auth: {
+      users: createPrismaUserRepository(prisma),
+      passwords: createPasswordHasher(BCRYPT_ROUNDS),
+      tokens: createTokenService(env.JWT_SECRET, SESSION_MAX_AGE_SECONDS),
+      cookie: createSessionCookie({ secure: env.NODE_ENV === 'production' }),
+      rateLimit: { windowMs: FIFTEEN_MINUTES, limit: 10 },
+    },
+  };
+}

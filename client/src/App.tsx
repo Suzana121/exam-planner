@@ -1,27 +1,38 @@
-import { ApiStatusLine } from './components/ApiStatusLine';
-import { CountdownSheet } from './components/CountdownSheet';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import { AuthProvider, useAuth } from './auth/AuthContext';
+import { GuestOnly, RequireGuardian, RequireSession } from './auth/guards';
+import { Children } from './pages/Children';
+import { Home } from './pages/Home';
+import { Landing } from './pages/Landing';
+import { Login } from './pages/Login';
+import { Profiles } from './pages/Profiles';
+import { Register } from './pages/Register';
+
+/** The front page: the product for visitors, the learner's home once signed in. */
+function FrontPage() {
+  const { session } = useAuth();
+  return session ? <Home /> : <Landing />;
+}
 
 export default function App() {
   return (
-    <main className="page">
-      <header className="masthead">
-        <h1 className="wordmark">מתכנן למבחן</h1>
-      </header>
-
-      <section className="hero" aria-labelledby="hero-title">
-        <div className="hero-copy">
-          <h2 id="hero-title">כמה דקות ביום, וביום המבחן הכול יושב בראש.</h2>
-          <p>
-            מכניסים תאריך מבחן ואת החומר, ומקבלים כל יום סט קצר של כרטיסיות חזרה. התוכנית מסתדרת
-            מחדש לבד אם מדלגים על יום, כך שכל החומר נחזר לפני המבחן.
-          </p>
-        </div>
-        <CountdownSheet daysLeft={12} examTitle="מבחן בביולוגיה" cardsToday={14} minutesToday={9} />
-      </section>
-
-      <footer className="footer">
-        <ApiStatusLine />
-      </footer>
-    </main>
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route index element={<FrontPage />} />
+          <Route element={<GuestOnly />}>
+            <Route path="register" element={<Register />} />
+            <Route path="login" element={<Login />} />
+          </Route>
+          <Route element={<RequireSession />}>
+            <Route path="profiles" element={<Profiles />} />
+            <Route element={<RequireGuardian />}>
+              <Route path="children" element={<Children />} />
+            </Route>
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }

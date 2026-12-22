@@ -24,13 +24,28 @@ Requires Node 22+ and Docker.
 
 ```bash
 npm install
-cp server/.env.example server/.env
+cp server/.env.example server/.env   # then set JWT_SECRET: openssl rand -base64 48
 npm run db:up
 npm run db:migrate
 npm run dev
 ```
 
 Open http://localhost:5173. The API runs on http://localhost:4000 (`GET /api/health`).
+
+## Tests
+
+```bash
+npm test
+```
+
+Route tests run without a database: they use an in-memory user repository, with real bcrypt and
+real JWTs. The Prisma repository has its own tests that run against a separate database:
+
+```bash
+docker compose exec db psql -U exam -d exam_planner -c "CREATE DATABASE exam_planner_test"
+DATABASE_URL=postgresql://exam:exam@localhost:5432/exam_planner_test npx -w server prisma migrate deploy
+npm run test:db -w server
+```
 
 ## Status
 

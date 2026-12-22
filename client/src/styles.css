@@ -36,6 +36,12 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+/* Buttons show their own pressed state; the grey tap flash would double it. */
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   margin: 0;
   min-height: 100dvh;
@@ -84,8 +90,25 @@ p {
   padding-block: calc(var(--line) * 1.5) var(--line);
 }
 
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+}
+
 .wordmark {
+  font-family: var(--font-display);
   font-size: var(--step-1);
+  color: inherit;
+  text-decoration: none;
+}
+
+.masthead-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
 }
 
 .hero {
@@ -107,7 +130,7 @@ p {
   gap: var(--line);
 }
 
-.hero-copy h2 {
+.hero-copy h1 {
   font-size: var(--step-3);
   line-height: calc(var(--line) * 1.75);
 }
@@ -199,4 +222,330 @@ p {
 .status[data-status='db-down']::before,
 .status[data-status='offline']::before {
   background: var(--margin-red);
+}
+
+/* ---- Stage 2: forms, profiles, family ---- */
+
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+/* A plain-text action: links and the sign-out button look the same. */
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.5rem;
+  padding-inline: 1.75rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sheet);
+  background: var(--ink);
+  color: var(--paper);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform 120ms ease-out,
+    background-color 120ms ease-out;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--ink-soft);
+  border-color: var(--ink-soft);
+}
+
+.button-quiet:hover:not(:disabled) {
+  background: var(--paper);
+  border-color: var(--ink);
+}
+
+.button-danger:hover:not(:disabled) {
+  background: #c73a4d;
+  border-color: #c73a4d;
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.button-quiet {
+  background: #fff;
+  color: var(--ink);
+}
+
+.button-danger {
+  background: var(--margin-red);
+  border-color: var(--margin-red);
+  color: #fff;
+}
+
+/* Forms are written straight on the ruled page, not boxed in cards. */
+.form-page,
+.picker,
+.home {
+  display: grid;
+  gap: var(--line);
+  align-content: start;
+  max-width: 30rem;
+  padding-block: var(--line) calc(var(--line) * 3);
+}
+
+.form-page h1,
+.picker h1,
+.home h1 {
+  font-size: var(--step-3);
+  line-height: calc(var(--line) * 1.75);
+}
+
+.form h2 {
+  font-size: var(--step-1);
+}
+
+.lede {
+  color: var(--ink-soft);
+}
+
+.form {
+  display: grid;
+  gap: var(--line);
+}
+
+.form > .button {
+  justify-self: start;
+  min-width: 12rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.field label {
+  font-weight: 700;
+}
+
+/* Text sits on an ink line, like writing in the notebook. */
+.field input {
+  min-height: 3.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+  background: rgb(255 255 255 / 0.85);
+  color: var(--ink);
+  font: inherit;
+  font-size: max(1rem, var(--step-0));
+}
+
+.field input:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.field input[dir='ltr'] {
+  text-align: left;
+}
+
+.field-hint {
+  font-size: 1rem;
+  color: var(--ink-soft);
+}
+
+.field .pin-input {
+  max-width: 11rem;
+  font-family: var(--font-display);
+  font-size: var(--step-3);
+  letter-spacing: 0.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+.form-error {
+  color: var(--margin-red);
+  font-weight: 700;
+}
+
+.form-error:empty {
+  display: contents;
+}
+
+.form-switch {
+  color: var(--ink-soft);
+}
+
+.form-switch a {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* "Who's studying?": each profile is the name label on a notebook cover. */
+.profile-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.picker {
+  max-width: 44rem;
+}
+
+.profile-tag {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  width: 100%;
+  min-height: 10rem;
+  padding: 1rem 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  /* The double rule of a printed label. */
+  box-shadow:
+    inset 0 0 0 4px #fff,
+    inset 0 0 0 6px var(--rule);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 120ms ease-out;
+}
+
+.profile-tag:hover {
+  box-shadow:
+    inset 0 0 0 4px #fff,
+    inset 0 0 0 6px var(--highlighter);
+}
+
+.profile-tag:active {
+  transform: scale(0.97);
+}
+
+.profile-tag[aria-current='true'] {
+  border-color: var(--ok);
+}
+
+.profile-initial {
+  font-family: var(--font-display);
+  font-size: var(--step-3);
+  line-height: 1.4;
+}
+
+.profile-name {
+  font-size: var(--step-1);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.profile-note {
+  font-size: 1rem;
+  color: var(--ok);
+}
+
+.dialog {
+  overscroll-behavior: contain;
+  width: min(100% - 2rem, 26rem);
+  padding: calc(var(--line) * 1.5);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sheet);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.dialog::backdrop {
+  background: rgb(27 42 74 / 0.45);
+}
+
+/* Opening answers a tap on a profile, so it may move: a short rise into place. */
+.dialog[open] {
+  transition:
+    opacity 160ms ease-out,
+    transform 160ms ease-out;
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.98);
+  }
+}
+
+.dialog h2 {
+  font-size: var(--step-3);
+  line-height: calc(var(--line) * 1.75);
+}
+
+/* Each child sits on its own notebook line. */
+.child-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.child-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.child-name {
+  font-size: var(--step-1);
+  font-weight: 700;
+}
+
+.child-confirm {
+  display: grid;
+  gap: 0.75rem;
+  flex-basis: 100%;
+}
+
+.empty {
+  color: var(--ink-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .profile-tag,
+  .dialog[open] {
+    transition: none;
+  }
 }
