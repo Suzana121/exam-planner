@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authOf } from '../auth/session.js';
-import { EXAM_NOT_FOUND, type ExamAccess } from '../exams/access.js';
+import { CARD_NOT_FOUND, EXAM_NOT_FOUND, type ExamAccess } from '../exams/access.js';
 import type { Card, CardRepository } from '../exams/repository.js';
 import * as schemas from '../exams/schemas.js';
 import { AppError } from '../http/errors.js';
@@ -19,7 +19,6 @@ export interface CardBody {
 
 export const toCardBody = ({ id, front, back }: Card): CardBody => ({ id, front, back });
 
-const CARD_NOT_FOUND = 'הכרטיסייה הזאת לא נמצאה. רעננו את הדף כדי לראות את הרשימה העדכנית.';
 const { examParams, cardParams } = schemas;
 
 /** One exam's cards, at /api/exams/:examId/cards. Mount behind `requireAuth`. */

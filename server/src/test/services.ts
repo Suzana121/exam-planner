@@ -5,6 +5,8 @@ import { createSessionCookie } from '../auth/session.js';
 import { createTokenService } from '../auth/tokens.js';
 import type { CalendarDay } from '../calendar/day.js';
 import type { Card, CardRepository, CardText, Exam, ExamRepository } from '../exams/repository.js';
+import type { CardProgress, Grade } from '../scheduler/index.js';
+import type { ProgressRepository } from '../study/repository.js';
 import type { User, UserRepository } from '../users/repository.js';
 
 /** The fixed "today" of route tests. */
@@ -49,9 +51,11 @@ export function createInMemoryUserRepository(): UserRepository {
 }
 
 /** Same contracts as the Prisma repositories, kept in Maps that share one card store. */
-export function createInMemoryStudyRepositories(): Pick<StudyServices, 'exams' | 'cards'> {
+export function createInMemoryStudyRepositories(): Omit<StudyServices, 'today'> {
   const exams = new Map<string, Exam>();
   const cards = new Map<string, Card>();
+  const states = new Map<string, CardProgress>();
+  const reviews = new Map<string, { cardId: string; grade: Grade }>();
   let clock = Date.now();
   // Strictly increasing, so "oldest first" is deterministic within one test.
   const tick = () => new Date(clock++);
@@ -96,7 +100,10 @@ export function createInMemoryStudyRepositories(): Pick<StudyServices, 'exams' |
       return updated;
     },
     delete: async (id) => {
-      for (const card of cardsOf(id)) cards.delete(card.id);
+      for (const card of cardsOf(id)) {
+        states.delete(card.id);
+        cards.delete(card.id);
+      }
       return exams.delete(id);
     },
   };
@@ -117,10 +124,32 @@ export function createInMemoryStudyRepositories(): Pick<StudyServices, 'exams' |
       cards.set(cardId, updated);
       return updated;
     },
-    delete: async (examId, cardId) => cards.get(cardId)?.examId === examId && cards.delete(cardId),
+    delete: async (examId, cardId) => {
+      if (cards.get(cardId)?.examId !== examId) return false;
+      states.delete(cardId);
+      return cards.delete(cardId);
+    },
   };
 
-  return { exams: examRepository, cards: cardRepository };
+  const progressRepository: ProgressRepository = {
+    listByExam: async (examId) => cardsOf(examId).flatMap((card) => states.get(card.id) ?? []),
+    recordReview: async ({ examId, cardId, reviewId, grade }, next) => {
+      if (cards.get(cardId)?.examId !== examId) return null;
+      const seen = reviews.get(reviewId);
+      if (seen) {
+        return seen.cardId === cardId
+          ? { status: 'duplicate', progress: states.get(cardId)!, grade: seen.grade }
+          : { status: 'conflict' };
+      }
+      // Compute first, so a `next` that throws leaves nothing behind, as a rolled-back transaction.
+      const progress = next(states.get(cardId) ?? null);
+      states.set(cardId, progress);
+      reviews.set(reviewId, { cardId, grade });
+      return { status: 'recorded', progress, grade };
+    },
+  };
+
+  return { exams: examRepository, cards: cardRepository, progress: progressRepository };
 }
 
 /**

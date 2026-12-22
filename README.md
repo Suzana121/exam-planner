@@ -36,6 +36,11 @@ Open http://localhost:5173. The API runs on http://localhost:4000 (`GET /api/hea
 `npm install` fetches from its official CDN (`cdn.sheetjs.com`), as SheetJS documents. A sample
 file to import is at `client/public/sample-cards.csv`.
 
+## How the scheduler works
+
+See [server/src/scheduler/README.md](server/src/scheduler/README.md): it plans backward from the
+exam date, so every card is seen in time and checked again in the last two days.
+
 ## Tests
 
 ```bash

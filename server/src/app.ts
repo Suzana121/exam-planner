@@ -6,16 +6,19 @@ import type { CalendarDay } from './calendar/day.js';
 import { createExamAccess } from './exams/access.js';
 import type { CardRepository, ExamRepository } from './exams/repository.js';
 import { errorHandler, notFound } from './http/errors.js';
+import type { ProgressRepository } from './study/repository.js';
 import { authRouter, type AuthServices } from './routes/auth.js';
 import { cardImportRouter } from './routes/cardImport.js';
 import { cardsRouter } from './routes/cards.js';
 import { childrenRouter } from './routes/children.js';
 import { examsRouter } from './routes/exams.js';
 import { healthRouter, type HealthDeps } from './routes/health.js';
+import { studyRouter } from './routes/study.js';
 
 export interface StudyServices {
   exams: ExamRepository;
   cards: CardRepository;
+  progress: ProgressRepository;
   /** Today in the app's time zone (APP_TIMEZONE). */
   today: () => CalendarDay;
 }
@@ -34,7 +37,7 @@ export interface Services {
 export function createApp(services: Services): Express {
   const app = express();
   const authenticate = requireAuth(services.auth);
-  const { exams, cards, today } = services.study;
+  const { exams, cards, progress, today } = services.study;
   const access = createExamAccess({ exams, users: services.auth.users });
 
   app.use(helmet());
@@ -49,7 +52,12 @@ export function createApp(services: Services): Express {
   // Routers for signed-in users are mounted behind `authenticate` here, so none can forget it.
   app.use('/api/children', authenticate, childrenRouter(services.auth));
   app.use('/api/exams/:examId/cards', authenticate, cardsRouter({ cards, access }));
-  app.use('/api/exams', authenticate, examsRouter({ exams, access, today }));
+  app.use(
+    '/api/exams',
+    authenticate,
+    studyRouter({ cards, progress, access, today }),
+    examsRouter({ exams, access, today }),
+  );
 
   app.use('/api', notFound);
   app.use(errorHandler);

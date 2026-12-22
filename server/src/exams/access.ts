@@ -4,6 +4,9 @@ import type { Exam, ExamRepository } from './repository.js';
 
 // "Not found" also for exams that exist but belong to someone else, so ids reveal nothing.
 export const EXAM_NOT_FOUND = 'המבחן הזה לא נמצא. חזרו לרשימת המבחנים ובחרו אותו משם.';
+export const CARD_NOT_FOUND = 'הכרטיסייה הזאת לא נמצאה. רעננו את הדף כדי לראות את הרשימה העדכנית.';
+const NOT_THE_LEARNER =
+  'רק מי שלומד למבחן יכול לענות על הכרטיסיות שלו. עברו לפרופיל של הלומד ונסו שוב.';
 const LEARNER_NOT_FOUND = 'הפרופיל הזה לא נמצא. בחרו פרופיל מהמשפחה שלכם.';
 
 /**
@@ -38,6 +41,16 @@ export function createExamAccess({
       if (!exam || !(await canManage(viewer, exam.ownerId))) {
         throw new AppError(404, EXAM_NOT_FOUND);
       }
+      return exam;
+    },
+
+    /**
+     * The exam, if the viewer is its learner. Answers come from the learner's own profile: a
+     * guardian may look at a child's progress (`exam`) but not answer for them (403).
+     */
+    async learnerExam(viewer: User, examId: string): Promise<Exam> {
+      const exam = await this.exam(viewer, examId);
+      if (exam.ownerId !== viewer.id) throw new AppError(403, NOT_THE_LEARNER);
       return exam;
     },
   };

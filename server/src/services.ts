@@ -9,6 +9,7 @@ import {
   createPrismaExamRepository,
 } from './exams/prismaRepository.js';
 import type { PrismaClient } from './generated/prisma/client.js';
+import { createPrismaProgressRepository } from './study/prismaRepository.js';
 import { createPrismaUserRepository } from './users/prismaRepository.js';
 
 const BCRYPT_ROUNDS = 12;
@@ -32,6 +33,7 @@ export function buildServices(env: Env, prisma: PrismaClient): Services {
     study: {
       exams: createPrismaExamRepository(prisma),
       cards: createPrismaCardRepository(prisma),
+      progress: createPrismaProgressRepository(prisma),
       today: () => todayIn(env.APP_TIMEZONE, new Date()),
     },
   };
