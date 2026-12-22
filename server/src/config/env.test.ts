@@ -8,6 +8,10 @@ describe('loadEnv', () => {
     expect(loadEnv(valid).PORT).toBe(4000);
   });
 
+  it('prefers API_PORT over PORT', () => {
+    expect(loadEnv({ ...valid, PORT: '5173', API_PORT: '4000' }).PORT).toBe(4000);
+  });
+
   it('rejects a missing database URL with a readable message', () => {
     expect(() => loadEnv({})).toThrow(/DATABASE_URL/);
   });

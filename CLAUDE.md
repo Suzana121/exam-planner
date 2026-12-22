@@ -15,6 +15,12 @@ The owner asked for this on every task in this repo, without being reminded:
 - **Before a big stage:** `audit-suite:audit-as-backend-eng` / `audit-suite:audit-as-frontend-eng`
   on the plan.
 
+## Live preview while developing
+
+The owner wants to watch the app while it is being built. At the start of any UI or feature work,
+open the Browser pane with `preview_start` using the `exam-planner` config in `.claude/launch.json`
+(runs `npm run dev`), and check every visible change there, on desktop and at mobile width (375px).
+
 ## Conventions
 
 - The scheduler in `server/src/scheduler/` stays pure (no DB, no clock reads: pass `today` in) and
@@ -28,7 +34,7 @@ The owner asked for this on every task in this repo, without being reminded:
 ## Commands
 
 - `npm run db:up` start Postgres (Docker) · `npm run db:migrate` apply migrations
-- `npm run dev` API on :4000 and client on :5173 · `npm test` · `npm run lint` · `npm run typecheck`
+- `npm run dev` API on :4000 (`API_PORT`) and client on :5173 · `npm test` · `npm run lint` · `npm run typecheck`
 
 ## Data model decisions
 
