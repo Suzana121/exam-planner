@@ -13,6 +13,7 @@ import { cardsRouter } from './routes/cards.js';
 import { childrenRouter } from './routes/children.js';
 import { examsRouter } from './routes/exams.js';
 import { healthRouter, type HealthDeps } from './routes/health.js';
+import { overviewRouter } from './routes/overview.js';
 import { studyRouter } from './routes/study.js';
 
 export interface StudyServices {
@@ -56,7 +57,12 @@ export function createApp(services: Services): Express {
     '/api/exams',
     authenticate,
     studyRouter({ cards, progress, access, today }),
-    examsRouter({ exams, access, today }),
+    examsRouter({ exams, progress, access, today }),
+  );
+  app.use(
+    '/api/overview',
+    authenticate,
+    overviewRouter({ users: services.auth.users, exams, progress, today }),
   );
 
   app.use('/api', notFound);

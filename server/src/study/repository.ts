@@ -1,4 +1,5 @@
 import type { CalendarDay } from '../calendar/day.js';
+import type { DayAnswers } from './activity.js';
 import type { CardProgress, Grade } from '../scheduler/index.js';
 
 export interface ReviewInput {
@@ -22,9 +23,19 @@ export type RecordedReview =
   /** The review id was already used for another card. */
   | { status: 'conflict' };
 
+/** How many answers an exam got on one day. */
+export type ExamDayAnswers = DayAnswers & { examId: string };
+
 /** Study progress of an exam's cards. Every method is scoped by examId. */
 export interface ProgressRepository {
   listByExam(examId: string): Promise<CardProgress[]>;
+  /** The progress of several exams in one query, keyed by examId (absent: nothing seen yet). */
+  listByExams(examIds: string[]): Promise<Map<string, CardProgress[]>>;
+  /**
+   * Answers per exam and day, from `from` (inclusive) on, in one query over the
+   * `[examId, reviewedOn]` index. Days without answers are left out.
+   */
+  answersByDay(examIds: string[], from: CalendarDay): Promise<ExamDayAnswers[]>;
   /**
    * In one transaction, with the card locked: unless `reviewId` was seen before, computes the
    * card's next progress with `next` (given its current progress, or null for a new card),

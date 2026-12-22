@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { ApiStatusLine } from '../components/ApiStatusLine';
 import { CountdownSheet } from '../components/CountdownSheet';
 import { Masthead } from '../components/Masthead';
+import { todayText } from '../lib/format';
 
 export function Landing() {
   return (
@@ -28,7 +29,7 @@ export function Landing() {
             </Link>
           </div>
         </div>
-        <CountdownSheet daysLeft={12} examTitle="מבחן בביולוגיה" cardsToday={14} minutesToday={9} />
+        <CountdownSheet daysLeft={12} examTitle="מבחן בביולוגיה" today={todayText(14, 9)} />
       </section>
 
       <footer className="footer">

@@ -79,6 +79,27 @@ export function createPrismaProgressRepository(prisma: PrismaClient): ProgressRe
     listByExam: async (examId) =>
       (await prisma.cardState.findMany({ where: { examId } })).map(toProgress),
 
+    listByExams: async (examIds) => {
+      if (examIds.length === 0) return new Map();
+      const rows = await prisma.cardState.findMany({ where: { examId: { in: examIds } } });
+      const byExam = Map.groupBy(rows, (row) => row.examId);
+      return new Map([...byExam].map(([examId, list]) => [examId, list.map(toProgress)]));
+    },
+
+    answersByDay: async (examIds, from) => {
+      if (examIds.length === 0) return [];
+      const rows = await prisma.review.groupBy({
+        by: ['examId', 'reviewedOn'],
+        where: { examId: { in: examIds }, reviewedOn: { gte: toDbDate(from) } },
+        _count: { _all: true },
+      });
+      return rows.map((row) => ({
+        examId: row.examId,
+        day: fromDbDate(row.reviewedOn),
+        answers: row._count._all,
+      }));
+    },
+
     recordReview: async (input, next) => {
       try {
         return await record(input, next);

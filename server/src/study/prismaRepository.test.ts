@@ -122,4 +122,33 @@ describe.skipIf(!url)('Prisma progress repository', () => {
 
     expect(await progress.listByExam(ids.examId)).toEqual([]);
   });
+
+  it('counts answers per exam and day from a given day, and lists progress of several exams', async () => {
+    const first = await examWithCard();
+    const second = await examWithCard();
+    const answerOn = (ids: typeof first, reviewedOn: string) =>
+      progress.recordReview(
+        { ...ids, reviewId: randomUUID(), grade: 'AGAIN', reviewedOn: reviewedOn as CalendarDay },
+        (current) => gradeCard(current, 'AGAIN', { cardId: ids.cardId, today, examDate }),
+      );
+    await answerOn(first, '2026-12-30');
+    await answerOn(first, '2027-01-01');
+    await answerOn(first, '2027-01-01');
+    await answerOn(second, '2027-01-01');
+
+    const rows = await progress.answersByDay(
+      [first.examId, second.examId],
+      '2026-12-31' as CalendarDay,
+    );
+    const states = await progress.listByExams([first.examId, second.examId]);
+
+    expect(rows.sort((a, b) => b.answers - a.answers)).toEqual([
+      { examId: first.examId, day: '2027-01-01', answers: 2 },
+      { examId: second.examId, day: '2027-01-01', answers: 1 },
+    ]);
+    expect(states.get(first.examId)?.map((p) => p.cardId)).toEqual([first.cardId]);
+    expect(states.get(second.examId)?.[0]?.lastGrade).toBe('AGAIN');
+    expect(await progress.answersByDay([], today)).toEqual([]);
+    expect(await progress.listByExams([])).toEqual(new Map());
+  });
 });

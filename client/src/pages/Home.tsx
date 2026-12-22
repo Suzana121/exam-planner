@@ -1,13 +1,16 @@
 import { Link, useSearchParams } from 'react-router';
 import type { Profile } from '../api/auth';
 import { listExams, type ExamListItem } from '../api/exams';
+import { getFamilyOverview, type ChildOverview } from '../api/overview';
 import { useSession } from '../auth/AuthContext';
 import { DaysStub } from '../components/DaysStub';
 import { FormError } from '../components/FormError';
+import { ReadinessMeter } from '../components/ReadinessMeter';
 import { SignedInMasthead } from '../components/SignedInMasthead';
 import { useLoad } from '../hooks/useLoad';
 import { cardCountText, daysLeftText, formatDay } from '../lib/format';
-import { examPath, examsListPath, newExamPath, practicePath } from '../lib/paths';
+import { examPath, examsListPath, newExamPath, practicePath, progressPath } from '../lib/paths';
+import { streakText, todayStatusText } from '../progress/insights';
 
 /**
  * The signed-in home: the exams of the active profile. A guardian can switch to the list of
@@ -59,6 +62,9 @@ export function Home() {
           </div>
         ) : (
           <>
+            <p className="learner-streak">
+              {streakText(exams.data.learner.streak, exams.data.learner.answeredToday)}
+            </p>
             <ul className="exam-list">
               {exams.data.exams.map((exam) => (
                 <ExamRow key={exam.id} exam={exam} canPractice={!learnerId} />
@@ -69,6 +75,8 @@ export function Home() {
             </Link>
           </>
         )}
+
+        {!learnerId && children.length > 0 ? <FamilyOverview selfId={user.id} /> : null}
       </section>
     </main>
   );
@@ -87,6 +95,14 @@ function ExamRow({ exam, canPractice }: { exam: ExamListItem; canPractice: boole
             {formatDay(exam.examDate)}
           </span>
           <span className="exam-row-meta">{cardCountText(exam.cardCount)}</span>
+          {exam.cardCount > 0 ? (
+            <span className="exam-row-progress">
+              <ReadinessMeter value={exam.readiness} />
+              {exam.daysLeft >= 0 ? (
+                <span className="exam-row-today">{todayStatusText(exam.answeredToday)}</span>
+              ) : null}
+            </span>
+          ) : null}
         </span>
       </Link>
       {canPractice && exam.cardCount > 0 && exam.daysLeft >= 0 ? (
@@ -125,5 +141,71 @@ function LearnerTabs({
         </Link>
       ))}
     </nav>
+  );
+}
+
+/**
+ * For a guardian: each child at a glance (practised today, streak, readiness per exam).
+ * Loads on its own, alongside the guardian's own exams.
+ */
+function FamilyOverview({ selfId }: { selfId: string }) {
+  const [load] = useLoad((signal) => getFamilyOverview(signal), selfId);
+
+  return (
+    <section className="family" aria-labelledby="family-title">
+      <h2 id="family-title">הילדים היום</h2>
+      {load.status === 'loading' ? (
+        <p className="lede" aria-busy="true">
+          טוענים…
+        </p>
+      ) : load.status === 'error' ? (
+        <FormError message={load.error} />
+      ) : (
+        <ul className="family-list">
+          {load.data.children.map((child) => (
+            <ChildSummary key={child.id} child={child} selfId={selfId} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function ChildSummary({ child, selfId }: { child: ChildOverview; selfId: string }) {
+  const upcoming = child.exams.filter((exam) => exam.daysLeft >= 0);
+  return (
+    <li className="family-child">
+      <div className="family-child-head">
+        <Link to={examsListPath(child.id, selfId)} className="family-child-name">
+          {child.displayName}
+        </Link>
+        <span
+          className="family-child-today"
+          data-done={child.answeredToday > 0 ? 'true' : undefined}
+        >
+          {todayStatusText(child.answeredToday)}
+        </span>
+      </div>
+      <p className="family-child-streak">{streakText(child.streak, child.answeredToday)}</p>
+      {upcoming.length === 0 ? (
+        <p className="family-child-empty">אין מבחנים קרובים.</p>
+      ) : (
+        <ul className="family-exams">
+          {upcoming.map((exam) => (
+            <li key={exam.id}>
+              <Link to={progressPath(exam.id)} className="family-exam">
+                <span className="family-exam-title">{exam.title}</span>
+                <span className="family-exam-when">{daysLeftText(exam.daysLeft)}</span>
+                {exam.cardCount > 0 ? (
+                  <ReadinessMeter value={exam.readiness} />
+                ) : (
+                  <span className="family-exam-empty">{cardCountText(0)}</span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
   );
 }

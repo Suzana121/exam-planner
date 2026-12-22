@@ -16,6 +16,7 @@ import {
   GRADES,
   phaseOf,
 } from '../scheduler/index.js';
+import { activityFrom, activityOf } from '../study/activity.js';
 import type { ProgressRepository } from '../study/repository.js';
 
 export interface StudyDeps {
@@ -118,7 +119,13 @@ export function studyRouter({ cards, progress, access, today }: StudyDeps): Rout
   router.get('/:examId/progress', validate({ params: schemas.examParams }), async (req, res) => {
     const exam = await access.exam(authOf(res).user, req.params.examId);
     const day = today();
-    res.json({ progress: examProgress({ ...(await loadDeck(exam)), today: day }) });
+    const [deck, answers] = await Promise.all([
+      loadDeck(exam),
+      progress.answersByDay([exam.id], activityFrom(day)),
+    ]);
+    res.json({
+      progress: { ...examProgress({ ...deck, today: day }), activity: activityOf(answers, day) },
+    });
   });
 
   return router;

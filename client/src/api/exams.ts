@@ -13,8 +13,19 @@ export interface Exam {
   daysLeft: number;
 }
 
+/** Mirrors toExamListItem in server/src/routes/exams.ts. */
 export interface ExamListItem extends Exam {
   cardCount: number;
+  /** 0–100: the share of all the cards known well and not due for review. */
+  readiness: number;
+  answeredToday: number;
+}
+
+/** Mirrors LearnerSummary in server/src/study/summary.ts. */
+export interface LearnerSummary {
+  /** Days in a row with at least one answer, ending today or yesterday. */
+  streak: number;
+  answeredToday: number;
 }
 
 /** Mirrors CardBody in server/src/routes/cards.ts. */
@@ -49,7 +60,7 @@ const cardsPath = (examId: string) => `${examPath(examId)}/cards`;
 
 /** Without `learnerId`, the active profile's exams. */
 export const listExams = (learnerId: string | undefined, signal?: AbortSignal) =>
-  apiFetch<{ exams: ExamListItem[] }>(
+  apiFetch<{ exams: ExamListItem[]; learner: LearnerSummary }>(
     learnerId ? `/api/exams?learnerId=${encodeURIComponent(learnerId)}` : '/api/exams',
     { signal },
   );

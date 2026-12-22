@@ -20,15 +20,18 @@ function toExam({ examDate, ...row }: ExamRow): Exam {
 }
 
 export function createPrismaExamRepository(prisma: PrismaClient): ExamRepository {
+  async function listByOwners(ownerIds: string[]) {
+    if (ownerIds.length === 0) return [];
+    const rows = await prisma.exam.findMany({
+      where: { ownerId: { in: ownerIds } },
+      orderBy: [{ examDate: 'asc' }, { createdAt: 'asc' }],
+      include: { _count: { select: { cards: true } } },
+    });
+    return rows.map(({ _count, ...row }) => ({ ...toExam(row), cardCount: _count.cards }));
+  }
+
   return {
-    listByOwner: async (ownerId) => {
-      const rows = await prisma.exam.findMany({
-        where: { ownerId },
-        orderBy: [{ examDate: 'asc' }, { createdAt: 'asc' }],
-        include: { _count: { select: { cards: true } } },
-      });
-      return rows.map(({ _count, ...row }) => ({ ...toExam(row), cardCount: _count.cards }));
-    },
+    listByOwners,
 
     findById: async (id) => {
       const row = await prisma.exam.findUnique({ where: { id } });

@@ -240,7 +240,46 @@ describe('GET /api/exams/:id/progress', () => {
         day: addDays(TEST_TODAY, i),
         newCards,
         reviews: 0,
+        minutes: newCards > 0 ? 1 : 0,
       })),
+      activity: {
+        days: [6, 5, 4, 3, 2, 1, 0].map((back) => ({
+          day: addDays(TEST_TODAY, -back),
+          answers: 0,
+        })),
+        streak: 0,
+        answeredToday: 0,
+        totalAnswers: 0,
+      },
     });
+  });
+
+  it('counts answers per day over the last week and the streak', async () => {
+    const { agent } = await signUpGuardian(app);
+    const exam = await examWithCards(agent, { daysAway: 20, count: 10 });
+    const answerOne = async () => {
+      const [card] = (await agent.get(`${exam}/session`)).body.session.cards;
+      await answer(agent, exam, card.id, 'GOOD').expect(200);
+    };
+
+    await answerOne(); // today
+    today = addDays(TEST_TODAY, 1);
+    await answerOne();
+    await answerOne();
+    today = addDays(TEST_TODAY, 3); // a day skipped
+    await answerOne();
+
+    const { body } = await agent.get(`${exam}/progress`).expect(200);
+    expect(body.progress.activity).toEqual({
+      days: [0, 0, 0, 1, 2, 0, 1].map((answers, i) => ({ day: addDays(today, i - 6), answers })),
+      streak: 1,
+      answeredToday: 1,
+      totalAnswers: 4,
+    });
+
+    // The next day, before practising, the streak is still alive.
+    today = addDays(TEST_TODAY, 4);
+    const next = await agent.get(`${exam}/progress`).expect(200);
+    expect(next.body.progress.activity).toMatchObject({ streak: 1, answeredToday: 0 });
   });
 });

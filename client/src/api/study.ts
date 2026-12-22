@@ -33,6 +33,38 @@ export interface ReviewResult {
   duplicate: boolean;
 }
 
+export interface DayAnswers {
+  /** YYYY-MM-DD */
+  day: string;
+  answers: number;
+}
+
+/** Mirrors the GET /api/exams/:examId/progress body (server/src/scheduler/progress.ts + activity). */
+export interface ExamProgress {
+  phase: Phase;
+  daysLeft: number;
+  /** 0–100 */
+  readiness: number;
+  counts: {
+    total: number;
+    new: number;
+    learning: number;
+    mastered: number;
+    dueToday: number;
+    overdue: number;
+  };
+  /** From today up to the day before the exam, at most 7 days. */
+  forecast: { day: string; newCards: number; reviews: number; minutes: number }[];
+  activity: {
+    /** The last 7 days, oldest first, today last. */
+    days: DayAnswers[];
+    streak: number;
+    answeredToday: number;
+    /** Every answer in the last year. */
+    totalAnswers: number;
+  };
+}
+
 const studyPath = (examId: string, rest: string) => `${examApiPath(examId)}/${rest}`;
 
 /** `extra`: ignore the daily time, the learner chose to keep going. */
@@ -47,3 +79,6 @@ export const postReview = (
   body: { cardId: string; grade: Grade; reviewId: string },
 ) =>
   apiFetch<{ review: ReviewResult }>(studyPath(examId, 'reviews'), { method: 'POST', json: body });
+
+export const getProgress = (examId: string, signal?: AbortSignal) =>
+  apiFetch<{ progress: ExamProgress }>(studyPath(examId, 'progress'), { signal });

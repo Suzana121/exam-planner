@@ -97,3 +97,25 @@ export function sheetOf(daysLeft: number): { big: string; unit?: string } {
   if (daysLeft === 0) return { big: 'היום' };
   return { big: String(daysLeft), unit: daysLeft === 1 ? 'יום' : 'ימים' };
 }
+
+/** "יום אחד", "5 ימים". */
+export const daysText = (count: number) =>
+  counted(count, { zero: '0 ימים', one: 'יום אחד', many: (n) => `${n} ימים` });
+
+const weekdayLetter = new Intl.DateTimeFormat('he-IL', { weekday: 'narrow', timeZone: 'UTC' });
+const weekdayAndDate = new Intl.DateTimeFormat('he-IL', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** "ג׳" for a Tuesday: the label under a day in a chart. */
+export const weekdayLetterOf = (day: string) => weekdayLetter.format(new Date(`${day}T00:00:00Z`));
+
+/** "יום ג׳, 22.12". */
+export const shortDay = (day: string) => weekdayAndDate.format(new Date(`${day}T00:00:00Z`));
+
+/** "תשובה אחת", "12 תשובות". */
+export const answersText = (count: number) =>
+  counted(count, { zero: 'אין תשובות', one: 'תשובה אחת', many: (n) => `${n} תשובות` });

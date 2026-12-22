@@ -23,11 +23,13 @@ export {
   examProgress,
   forecast,
   readiness,
+  readinessOf,
   type ExamProgress,
   type ForecastDay,
 } from './progress.js';
 export {
   buildDailySession,
+  minutesFor,
   SECONDS_PER_NEW_CARD,
   SECONDS_PER_REVIEW,
   type DailySession,

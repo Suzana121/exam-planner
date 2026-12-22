@@ -12,6 +12,27 @@ one does.
 
 Built for Hebrew speakers (full RTL), for students and for kids whose parent manages their profile.
 
+## Features
+
+- **Accounts and family profiles.** A guardian signs up with email and password and adds child
+  profiles that unlock with a 4-digit PIN. A guardian manages the children's exams and sees their
+  progress, but only the learner answers cards.
+- **Exams and cards.** Each exam has a date and a daily time budget (5–60 minutes). Cards are
+  written one by one, pasted as text, or imported from CSV, XLS or XLSX, with a preview that
+  flags bad rows and duplicates before anything is saved.
+- **Exam-aware scheduler.** New cards are spread evenly up to two days before the exam. Reviews
+  follow SM-2 but are capped before the exam day. Every card is checked once more in the last two
+  days. Skipped days rebalance by themselves. When the plan does not fit in the daily time, the
+  app says how many minutes today needs.
+- **Daily practice.** One card at a time, with four answers (שוב / קשה / טוב / קל), a card flip,
+  keyboard shortcuts, retries that are applied once, and a tear-off calendar sheet when the day
+  is done.
+- **Progress.** Each exam has a progress page with a countdown, readiness from 0 to 100 with a
+  plain explanation, card counts, a 7-day activity chart (with a text table for screen readers),
+  a forecast of the coming days and the current streak. When the plan is behind, it gives one
+  sentence on what to do today. The home screen shows readiness and today's status for each
+  exam, and a guardian sees each child's day at a glance.
+
 ## Stack
 
 - **Server:** Node.js, Express 5, TypeScript, Prisma 7, PostgreSQL, zod, JWT
@@ -58,4 +79,4 @@ npm run test:db -w server
 
 ## Status
 
-Work in progress. See the roadmap in [CLAUDE.md](CLAUDE.md).
+The MVP (stages 1–6) is complete; deployment is next. See the roadmap in [CLAUDE.md](CLAUDE.md).

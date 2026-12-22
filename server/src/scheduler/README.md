@@ -31,7 +31,7 @@ and no clock: `today` is passed in, which is what makes the simulations in
 | `grade.ts`    | `gradeCard`: SM-2 style ease and interval update, capped at the day before the exam.       |
 | `plan.ts`     | `planNewCards`: today's even share of the new cards.                                       |
 | `session.ts`  | `buildDailySession`: today's queue, in priority order, cut to the daily time.              |
-| `progress.ts` | `readiness`, `forecast` and `examProgress`: what the dashboard shows.                      |
+| `progress.ts` | `readiness`, `readinessOf`, `forecast` and `examProgress`: what the dashboard shows.       |
 
 ## Answering a card (`gradeCard`)
 

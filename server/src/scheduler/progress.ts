@@ -1,6 +1,7 @@
 import { addDays, daysBetween, type CalendarDay } from '../calendar/day.js';
 import { newCardsLeftToday, planNewCards } from './plan.js';
 import { openReviews, splitDeck } from './deck.js';
+import { minutesFor } from './session.js';
 import {
   daysLeftUntil,
   effectiveDue,
@@ -19,6 +20,8 @@ export interface ForecastDay {
   day: CalendarDay;
   newCards: number;
   reviews: number;
+  /** The estimated time, as the session estimates it. */
+  minutes: number;
 }
 
 export interface ExamProgress {
@@ -53,6 +56,20 @@ function isMastered(p: CardProgress, timeline: Timeline, today: CalendarDay): bo
   return (
     isPass(p.lastGrade) && (isCheckedForExam(p, timeline) || effectiveDue(p, timeline) >= today)
   );
+}
+
+/**
+ * Readiness from the exam's card count and its progress alone, for lists of many exams that
+ * do not load every card. Progress rows go with their card, so they are all of live cards.
+ */
+export function readinessOf(
+  total: number,
+  progress: CardProgress[],
+  today: CalendarDay,
+  examDate: CalendarDay,
+): number {
+  const timeline = examTimeline(examDate);
+  return percent(progress.filter((p) => isMastered(p, timeline, today)).length, total);
 }
 
 /** The shared groundwork of the functions below. */
@@ -100,7 +117,8 @@ export function forecast(input: Input, analysis = analyse(input)): ForecastDay[]
         ? newCardsLeftToday(notIntroduced, introducedToday, day, exam.examDate)
         : planNewCards(notIntroduced, day, exam.examDate);
     notIntroduced -= newCards;
-    return { day, newCards, reviews: reviewsOn.get(day) ?? 0 };
+    const reviews = reviewsOn.get(day) ?? 0;
+    return { day, newCards, reviews, minutes: minutesFor(newCards, reviews) };
   });
 }
 

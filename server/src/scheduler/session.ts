@@ -49,6 +49,10 @@ const costOf = (kind: SessionKind) =>
 
 const toMinutes = (seconds: number) => Math.ceil(seconds / 60);
 
+/** The estimated minutes of a day's work: 20 s per new card, 10 s per review, rounded up. */
+export const minutesFor = (newCards: number, reviews: number) =>
+  toMinutes(newCards * SECONDS_PER_NEW_CARD + reviews * SECONDS_PER_REVIEW);
+
 /** Most overdue first, then the weakest (lowest ease). */
 function byUrgency(timeline: Timeline) {
   return (a: CardProgress, b: CardProgress) =>

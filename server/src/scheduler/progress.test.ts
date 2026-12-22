@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, type CalendarDay } from '../calendar/day.js';
-import { examProgress, forecast, readiness } from './progress.js';
+import { examProgress, forecast, readiness, readinessOf } from './progress.js';
 import type { CardProgress } from './types.js';
 
 const today = '2027-01-01' as CalendarDay;
@@ -35,6 +35,8 @@ describe('readiness', () => {
     ];
     const deck = [...['a', 'b', 'c', 'd'].map((id) => ({ id })), { id: 'new' }];
     expect(readiness({ cards: deck, progress, today, exam })).toBe(40);
+    // The same from the card count alone, as the exam lists compute it.
+    expect(readinessOf(deck.length, progress, today, exam.examDate)).toBe(40);
   });
 
   it('is 0 for an empty deck', () => {
@@ -85,9 +87,9 @@ describe('forecast', () => {
     });
     // 16 new over 9 introduction days: 2 a day while it lasts, then 1.
     expect(days.slice(0, 3)).toEqual([
-      { day: today, newCards: 2, reviews: 1 },
-      { day: inDays(1), newCards: 2, reviews: 0 },
-      { day: inDays(2), newCards: 2, reviews: 1 },
+      { day: today, newCards: 2, reviews: 1, minutes: 1 },
+      { day: inDays(1), newCards: 2, reviews: 0, minutes: 1 },
+      { day: inDays(2), newCards: 2, reviews: 1, minutes: 1 },
     ]);
   });
 

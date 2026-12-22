@@ -54,7 +54,7 @@ describe.skipIf(!url)('Prisma exam and card repositories', () => {
     });
     await cards.create(soon.id, { front: 'a', back: '1' });
 
-    const list = await exams.listByOwner(ownerId);
+    const list = await exams.listByOwners([ownerId]);
 
     expect(soon.examDate).toBe('2027-01-01');
     expect(list.map((e) => [e.title, e.examDate, e.cardCount])).toEqual([
@@ -68,6 +68,40 @@ describe.skipIf(!url)('Prisma exam and card repositories', () => {
     expect(await exams.delete(late.id)).toBe(true);
     expect(await exams.update(late.id, { title: 'x' })).toBeNull();
     expect(await exams.delete(late.id)).toBe(false);
+  });
+
+  it('lists the exams of several learners in one call, with card counts', async () => {
+    const sibling = await prisma.user.create({
+      data: { email: `sibling-${run}@example.com`, passwordHash: 'h', displayName: 'sib' },
+    });
+    try {
+      const mine = await exams.create({
+        ownerId,
+        title: 'm',
+        examDate: day('2027-03-01'),
+        dailyMinutes: 5,
+      });
+      const theirs = await exams.create({
+        ownerId: sibling.id,
+        title: 's',
+        examDate: day('2027-02-01'),
+        dailyMinutes: 5,
+      });
+      await cards.create(theirs.id, { front: 'a', back: '1' });
+      await cards.create(theirs.id, { front: 'b', back: '2' });
+
+      const list = await exams.listByOwners([ownerId, sibling.id]);
+
+      expect(list.filter((e) => [mine.id, theirs.id].includes(e.id)).map((e) => e.title)).toEqual([
+        's',
+        'm',
+      ]);
+      expect(list.find((e) => e.id === theirs.id)?.cardCount).toBe(2);
+      expect(list.find((e) => e.id === mine.id)?.cardCount).toBe(0);
+      expect(await exams.listByOwners([])).toEqual([]);
+    } finally {
+      await prisma.user.delete({ where: { id: sibling.id } });
+    }
   });
 
   it('adds cards in order in one transaction, and rolls back when the planner throws', async () => {

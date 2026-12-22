@@ -3,12 +3,13 @@ import { z } from 'zod';
 import { authOf } from '../auth/session.js';
 import { daysBetween, type CalendarDay } from '../calendar/day.js';
 import { EXAM_NOT_FOUND, type ExamAccess } from '../exams/access.js';
-import type { Exam, ExamRepository } from '../exams/repository.js';
+import type { Exam, ExamRepository, ExamWithCardCount } from '../exams/repository.js';
 import * as schemas from '../exams/schemas.js';
 import { AppError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
+import { summarizeExams, type ExamSummary, type SummaryDeps } from '../study/summary.js';
 
-export interface ExamsDeps {
+export interface ExamsDeps extends SummaryDeps {
   exams: ExamRepository;
   access: ExamAccess;
   /** Today in the app's time zone. Routes never read the clock themselves. */
@@ -37,6 +38,11 @@ export function toExamBody(exam: Exam, today: CalendarDay): ExamBody {
   };
 }
 
+/** An exam in a list: its body, card count, readiness and today's answers. */
+export function toExamListItem(exam: ExamWithCardCount, summary: ExamSummary, today: CalendarDay) {
+  return { ...toExamBody(exam, today), cardCount: exam.cardCount, ...summary };
+}
+
 function assertNotPast(examDate: CalendarDay | undefined, today: CalendarDay): void {
   if (examDate !== undefined && examDate < today) {
     throw new AppError(400, 'תאריך המבחן כבר עבר. בחרו את היום או תאריך מאוחר יותר.');
@@ -47,15 +53,19 @@ const listQuery = z.object({ learnerId: schemas.id.optional() });
 const examParams = z.object({ id: schemas.id });
 
 /** A learner's exams. Mount behind `requireAuth`. */
-export function examsRouter({ exams, access, today }: ExamsDeps): Router {
+export function examsRouter({ exams, access, today, ...summaryDeps }: ExamsDeps): Router {
   const router = Router();
 
+  // Each exam with its readiness and today's answers, and the learner's streak: the home
+  // screen in one request.
   router.get('/', validate({ query: listQuery }), async (req, res) => {
     const owner = await access.learnerId(authOf(res).user, req.query.learnerId);
     const day = today();
-    const list = await exams.listByOwner(owner);
+    const list = await exams.listByOwners([owner]);
+    const summary = await summarizeExams(summaryDeps, list, day);
     res.json({
-      exams: list.map((exam) => ({ ...toExamBody(exam, day), cardCount: exam.cardCount })),
+      exams: list.map((exam) => toExamListItem(exam, summary.exam(exam.id), day)),
+      learner: summary.learner(owner),
     });
   });
 

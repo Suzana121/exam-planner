@@ -55,7 +55,10 @@ export function createInMemoryStudyRepositories(): Omit<StudyServices, 'today'> 
   const exams = new Map<string, Exam>();
   const cards = new Map<string, Card>();
   const states = new Map<string, CardProgress>();
-  const reviews = new Map<string, { cardId: string; grade: Grade }>();
+  const reviews = new Map<
+    string,
+    { cardId: string; examId: string; grade: Grade; reviewedOn: CalendarDay }
+  >();
   let clock = Date.now();
   // Strictly increasing, so "oldest first" is deterministic within one test.
   const tick = () => new Date(clock++);
@@ -64,6 +67,18 @@ export function createInMemoryStudyRepositories(): Omit<StudyServices, 'today'> 
     [...cards.values()]
       .filter((card) => card.examId === examId)
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+
+  const statesOf = (examId: string) => cardsOf(examId).flatMap((card) => states.get(card.id) ?? []);
+
+  /** The exams of these learners, each learner's nearest first (as Prisma orders them). */
+  const examsOf = (ownerIds: string[]) =>
+    [...exams.values()]
+      .filter((exam) => ownerIds.includes(exam.ownerId))
+      .sort(
+        (a, b) =>
+          a.examDate.localeCompare(b.examDate) || a.createdAt.getTime() - b.createdAt.getTime(),
+      )
+      .map((exam) => ({ ...exam, cardCount: cardsOf(exam.id).length }));
 
   function insertCards(examId: string, texts: CardText[]): Card[] {
     const created = texts.map(({ front, back }) => ({
@@ -78,14 +93,7 @@ export function createInMemoryStudyRepositories(): Omit<StudyServices, 'today'> 
   }
 
   const examRepository: ExamRepository = {
-    listByOwner: async (ownerId) =>
-      [...exams.values()]
-        .filter((exam) => exam.ownerId === ownerId)
-        .sort(
-          (a, b) =>
-            a.examDate.localeCompare(b.examDate) || a.createdAt.getTime() - b.createdAt.getTime(),
-        )
-        .map((exam) => ({ ...exam, cardCount: cardsOf(exam.id).length })),
+    listByOwners: async (ownerIds) => examsOf(ownerIds),
     findById: async (id) => exams.get(id) ?? null,
     create: async (data) => {
       const exam: Exam = { id: randomUUID(), createdAt: tick(), ...data };
@@ -104,6 +112,7 @@ export function createInMemoryStudyRepositories(): Omit<StudyServices, 'today'> 
         states.delete(card.id);
         cards.delete(card.id);
       }
+      for (const [reviewId, review] of reviews) if (review.examId === id) reviews.delete(reviewId);
       return exams.delete(id);
     },
   };
@@ -127,13 +136,30 @@ export function createInMemoryStudyRepositories(): Omit<StudyServices, 'today'> 
     delete: async (examId, cardId) => {
       if (cards.get(cardId)?.examId !== examId) return false;
       states.delete(cardId);
+      for (const [reviewId, review] of reviews)
+        if (review.cardId === cardId) reviews.delete(reviewId);
       return cards.delete(cardId);
     },
   };
 
   const progressRepository: ProgressRepository = {
-    listByExam: async (examId) => cardsOf(examId).flatMap((card) => states.get(card.id) ?? []),
-    recordReview: async ({ examId, cardId, reviewId, grade }, next) => {
+    listByExam: async (examId) => statesOf(examId),
+    listByExams: async (examIds) => {
+      const byExam = examIds.map((examId) => [examId, statesOf(examId)] as const);
+      return new Map(byExam.filter(([, list]) => list.length > 0));
+    },
+    answersByDay: async (examIds, from) => {
+      const counts = new Map<string, { examId: string; day: CalendarDay; answers: number }>();
+      for (const { examId, reviewedOn } of reviews.values()) {
+        if (!examIds.includes(examId) || reviewedOn < from) continue;
+        const key = `${examId}:${reviewedOn}`;
+        const row = counts.get(key) ?? { examId, day: reviewedOn, answers: 0 };
+        row.answers += 1;
+        counts.set(key, row);
+      }
+      return [...counts.values()];
+    },
+    recordReview: async ({ examId, cardId, reviewId, grade, reviewedOn }, next) => {
       if (cards.get(cardId)?.examId !== examId) return null;
       const seen = reviews.get(reviewId);
       if (seen) {
@@ -144,7 +170,7 @@ export function createInMemoryStudyRepositories(): Omit<StudyServices, 'today'> 
       // Compute first, so a `next` that throws leaves nothing behind, as a rolled-back transaction.
       const progress = next(states.get(cardId) ?? null);
       states.set(cardId, progress);
-      reviews.set(reviewId, { cardId, grade });
+      reviews.set(reviewId, { cardId, examId, grade, reviewedOn });
       return { status: 'recorded', progress, grade };
     },
   };

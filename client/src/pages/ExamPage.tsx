@@ -75,7 +75,12 @@ export function ExamPage() {
             {isOwn ? null : ` המבחן של ${ownerName}.`}
           </p>
           <div className="actions">
-            <Link to="import" className="button">
+            {cards.length > 0 ? (
+              <Link to="progress" className="button">
+                ההתקדמות
+              </Link>
+            ) : null}
+            <Link to="import" className={cards.length > 0 ? 'button button-quiet' : 'button'}>
               ייבוא כרטיסיות
             </Link>
             <Link to="edit" className="button button-quiet">

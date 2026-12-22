@@ -28,8 +28,8 @@ export type CardText = Pick<Card, 'front' | 'back'>;
 
 /** Data access for exams. Routes depend on this interface, so tests can use an in-memory fake. */
 export interface ExamRepository {
-  /** The learner's exams, the nearest first. */
-  listByOwner(ownerId: string): Promise<ExamWithCardCount[]>;
+  /** The exams of one or more learners in one query, the nearest first. */
+  listByOwners(ownerIds: string[]): Promise<ExamWithCardCount[]>;
   findById(id: string): Promise<Exam | null>;
   create(data: ExamInput & { ownerId: string }): Promise<Exam>;
   /** Returns null when the exam is gone. */

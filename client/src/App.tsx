@@ -5,6 +5,7 @@ import { GuestOnly, RequireGuardian, RequireSession } from './auth/guards';
 import { Children } from './pages/Children';
 import { ExamPage } from './pages/ExamPage';
 import { EditExam, NewExam } from './pages/ExamForm';
+import { ExamProgressPage } from './pages/ExamProgress';
 import { Home } from './pages/Home';
 import { Landing } from './pages/Landing';
 import { Login } from './pages/Login';
@@ -39,6 +40,7 @@ export default function App() {
             <Route path="exams/:examId" element={<ExamPage />} />
             <Route path="exams/:examId/edit" element={<EditExam />} />
             <Route path="exams/:examId/practice" element={<PracticePage />} />
+            <Route path="exams/:examId/progress" element={<ExamProgressPage />} />
             <Route
               path="exams/:examId/import"
               element={

@@ -1482,3 +1482,369 @@ mark {
 .practice-exit {
   flex-basis: 100%;
 }
+
+/* ---- Stage 6: progress ---- */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Readiness: a ruler filled with ink. The unfilled track is the rule colour, one step off. */
+.readiness {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+
+.readiness-track {
+  position: relative;
+  justify-self: stretch;
+  block-size: 0.5rem;
+  border-radius: 999px;
+  background: var(--rule);
+  overflow: hidden;
+}
+
+.readiness-fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: inherit;
+  background: var(--ink);
+}
+
+.readiness[data-size='small'] {
+  inline-size: 9rem;
+}
+
+.readiness-label {
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.readiness[data-size='large'] .readiness-track {
+  block-size: 1rem;
+  /* Tick marks every tenth, like a ruler's centimetres. */
+  background-image: repeating-linear-gradient(
+    to left,
+    transparent 0 calc(10% - 2px),
+    rgb(255 255 255 / 0.7) calc(10% - 2px) 10%
+  );
+  background-color: var(--rule);
+}
+
+.readiness-number {
+  font-size: 3.5rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.readiness-percent {
+  font-size: var(--step-1);
+  margin-inline-start: 0.1em;
+}
+
+.progress-page {
+  display: grid;
+  gap: calc(var(--line) * 1.5);
+  align-content: start;
+  max-width: 52rem;
+  padding-block: var(--line) calc(var(--line) * 3);
+}
+
+.progress-head {
+  display: grid;
+  gap: calc(var(--line) / 2);
+}
+
+.progress-head h1 {
+  font-size: var(--step-3);
+  line-height: calc(var(--line) * 1.75);
+  overflow-wrap: anywhere;
+}
+
+.progress-page h2 {
+  font-size: var(--step-1);
+}
+
+.progress-hero {
+  display: grid;
+  gap: calc(var(--line) * 1.5);
+  align-items: center;
+}
+
+@media (min-width: 52rem) {
+  .progress-hero {
+    grid-template-columns: 1fr 1.2fr;
+  }
+}
+
+.progress-hero .sheet {
+  width: min(100%, 17rem);
+}
+
+.progress-readiness {
+  display: grid;
+  gap: calc(var(--line) / 2);
+}
+
+.progress-explain,
+.progress-note {
+  color: var(--ink-soft);
+}
+
+.progress-note {
+  font-size: 1rem;
+}
+
+.progress-streak {
+  font-weight: 700;
+}
+
+/* The one sentence to act on, written in the margin with the red line beside it. */
+.progress-advice {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  padding-inline-start: 1rem;
+  border-inline-start: 4px solid var(--margin-red);
+  font-weight: 700;
+}
+
+.progress-block {
+  display: grid;
+  gap: calc(var(--line) / 2);
+}
+
+.counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  margin: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.counts-item {
+  display: grid;
+  align-content: start;
+  padding: 0.75rem 0.75rem 0.75rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.counts dt {
+  color: var(--ink-soft);
+  font-size: 1rem;
+}
+
+.counts dd {
+  order: -1;
+  margin: 0;
+  font-size: var(--step-1);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Seven days of answers: thin ink columns standing on one baseline. */
+.activity {
+  margin: 0;
+}
+
+.activity-bars {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  max-width: 28rem;
+}
+
+.activity-day {
+  display: grid;
+  grid-template-rows: var(--line) 7rem auto;
+  justify-items: center;
+}
+
+.activity-value {
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-column {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  inline-size: 100%;
+  border-bottom: 1px solid var(--ink-soft);
+}
+
+.activity-bar {
+  inline-size: min(1.5rem, 70%);
+  border-radius: 4px 4px 0 0;
+  background: var(--ink);
+}
+
+.activity-bar[data-empty='true'] {
+  block-size: 0;
+}
+
+.activity-day[data-today='true'] .activity-bar {
+  background: var(--highlighter);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.activity-label {
+  padding-block-start: 0.25rem;
+  color: var(--ink-soft);
+  font-size: 1rem;
+}
+
+.activity-day[data-today='true'] .activity-label {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.forecast {
+  width: 100%;
+  max-width: 32rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast th,
+.forecast td {
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: start;
+  font-weight: 400;
+}
+
+.forecast thead th {
+  border-bottom: 2px solid var(--ink);
+  color: var(--ink-soft);
+  font-size: 1rem;
+}
+
+.forecast tbody th {
+  font-weight: 700;
+}
+
+.learner-streak {
+  font-weight: 700;
+}
+
+.exam-row-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding-block-start: 0.25rem;
+}
+
+.exam-row-today {
+  color: var(--ink-soft);
+  font-size: 1rem;
+}
+
+/* A guardian's view of the children: one ruled entry per child, no boxes. */
+.family {
+  display: grid;
+  gap: calc(var(--line) / 2);
+  padding-block-start: var(--line);
+}
+
+.family h2 {
+  font-size: var(--step-1);
+}
+
+.family-list,
+.family-exams {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.family-list {
+  border-top: 1px solid var(--rule);
+}
+
+.family-child {
+  display: grid;
+  gap: 0.25rem;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.family-child-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.family-child-name {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  text-decoration: none;
+}
+
+.family-child-name:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
+.family-child-today {
+  font-weight: 700;
+}
+
+.family-child-today[data-done='true'] {
+  color: var(--ok);
+}
+
+.family-child-streak,
+.family-child-empty {
+  color: var(--ink-soft);
+  font-size: 1rem;
+}
+
+.family-exam {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 1rem;
+  min-height: 3rem;
+  padding-block: 0.35rem;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.family-exam-title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.family-exam:hover .family-exam-title {
+  text-decoration: underline;
+}
+
+.family-exam-when,
+.family-exam-empty {
+  color: var(--ink-soft);
+  font-size: 1rem;
+}
+
+.family-exam .readiness,
+.family-exam-empty {
+  grid-column: 1 / -1;
+}
