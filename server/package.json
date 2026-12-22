@@ -15,12 +15,14 @@
     "postinstall": "prisma generate"
   },
   "devDependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.12",
     "@types/pg": "8.23.1",
     "@types/supertest": "^7.2.1",
+    "pdf-lib": "^1.17.1",
     "prisma": "7.10.1",
     "supertest": "^7.3.2",
     "tsx": "^4.23.16",
@@ -35,7 +37,9 @@
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
     "jose": "^6.3.1",
+    "mammoth": "^1.13.1",
     "multer": "^2.5.0",
+    "pdfjs-dist": "^6.5.438",
     "pg": "8.23.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.6.7"

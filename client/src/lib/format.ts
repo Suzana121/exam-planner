@@ -30,7 +30,11 @@ export const cardCountText = (count: number) =>
   });
 
 /** The 0 / 1 / many forms of a Hebrew count. */
-function counted(count: number, forms: { zero: string; one: string; many: (n: string) => string }) {
+/** Hebrew one/many wording for a count, with the number written the Hebrew way. */
+export function counted(
+  count: number,
+  forms: { zero: string; one: string; many: (n: string) => string },
+) {
   if (count === 0) return forms.zero;
   if (count === 1) return forms.one;
   return forms.many(count.toLocaleString('he-IL'));

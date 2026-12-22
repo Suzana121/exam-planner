@@ -3,6 +3,7 @@ import { ApiError, messageOf } from '../api/client';
 import { newId } from '../lib/id';
 import { getStudySession, postReview, type Grade, type StudySession } from '../api/study';
 import { initialPractice, needsReload, practiceReducer, type PendingAnswer } from './practiceState';
+import { useWarnBeforeUnload } from '../hooks/useWarnBeforeUnload';
 
 /** Offline, a server error or a rate limit: the same answer may succeed later. */
 const isRetryable = (err: unknown) =>
@@ -89,12 +90,7 @@ export function usePractice(examId: string, first: StudySession) {
 
   // Closing the tab while an answer is unsaved would lose it: the browser asks first.
   const unsaved = state.pending.length > 0;
-  useEffect(() => {
-    if (!unsaved) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [unsaved]);
+  useWarnBeforeUnload(unsaved);
 
   return {
     state,

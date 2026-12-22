@@ -10,6 +10,7 @@ import type { ProgressRepository } from './study/repository.js';
 import { authRouter, type AuthServices } from './routes/auth.js';
 import { cardImportRouter } from './routes/cardImport.js';
 import { cardsRouter } from './routes/cards.js';
+import { documentsRouter, type DocumentServices } from './routes/documents.js';
 import { childrenRouter } from './routes/children.js';
 import { examsRouter } from './routes/exams.js';
 import { healthRouter, type HealthDeps } from './routes/health.js';
@@ -29,6 +30,7 @@ export interface Services {
   health: HealthDeps;
   auth: AuthServices;
   study: StudyServices;
+  documents: DocumentServices;
 }
 
 /**
@@ -46,6 +48,12 @@ export function createApp(services: Services): Express {
   // Imports take files and long pasted lists, so they parse their own bodies (up to 1 MB)
   // and are mounted before the small JSON limit that every other route gets.
   app.use('/api/exams/:examId/cards/import', authenticate, cardImportRouter({ cards, access }));
+  // Documents (up to 10 MB) are uploads too; nothing in them is stored.
+  app.use(
+    '/api/exams/:examId/documents',
+    authenticate,
+    documentsRouter({ cards, access, ...services.documents }),
+  );
   app.use(express.json({ limit: '10kb' }));
 
   app.use('/api/health', healthRouter(services.health));

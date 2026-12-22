@@ -34,7 +34,7 @@ export function tooManyRows(): AppError {
 }
 
 /** Two cards are the same when both sides match exactly, after trimming. */
-const keyOf = ({ front, back }: CardText) => `${front}\u0000${back}`;
+export const cardKey = ({ front, back }: CardText) => `${front}\u0000${back}`;
 
 function problemWith(row: number, front: string, back: string): string | null {
   if (!front && !back) return null;
@@ -58,7 +58,7 @@ export function planImport(rows: RawRow[], existing: CardText[], room: number): 
   }
   if (filled.length > MAX_IMPORT_ROWS) throw tooManyRows();
 
-  const seen = new Set(existing.map(keyOf));
+  const seen = new Set(existing.map(cardKey));
   const preview: ImportPreview = { cards: [], errors: [], duplicates: [] };
 
   for (const raw of filled) {
@@ -66,10 +66,10 @@ export function planImport(rows: RawRow[], existing: CardText[], room: number): 
     const problem = problemWith(card.row, card.front, card.back);
     if (problem) {
       preview.errors.push({ row: card.row, message: problem });
-    } else if (seen.has(keyOf(card))) {
+    } else if (seen.has(cardKey(card))) {
       preview.duplicates.push({ row: card.row, message: `שורה ${card.row}: הכרטיסייה כבר קיימת` });
     } else {
-      seen.add(keyOf(card));
+      seen.add(cardKey(card));
       preview.cards.push(card);
     }
   }

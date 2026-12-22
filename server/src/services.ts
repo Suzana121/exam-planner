@@ -8,6 +8,7 @@ import {
   createPrismaCardRepository,
   createPrismaExamRepository,
 } from './exams/prismaRepository.js';
+import { createDocumentReader } from './exams/import/documents/worker.js';
 import type { PrismaClient } from './generated/prisma/client.js';
 import { createPrismaProgressRepository } from './study/prismaRepository.js';
 import { createPrismaUserRepository } from './users/prismaRepository.js';
@@ -35,6 +36,10 @@ export function buildServices(env: Env, prisma: PrismaClient): Services {
       cards: createPrismaCardRepository(prisma),
       progress: createPrismaProgressRepository(prisma),
       today: () => todayIn(env.APP_TIMEZONE, new Date()),
+    },
+    documents: {
+      reader: createDocumentReader(),
+      rateLimit: { windowMs: 10 * 60 * 1000, limit: 20 },
     },
   };
 }

@@ -4,6 +4,7 @@ import { createPasswordHasher } from '../auth/passwords.js';
 import { createSessionCookie } from '../auth/session.js';
 import { createTokenService } from '../auth/tokens.js';
 import type { CalendarDay } from '../calendar/day.js';
+import { createDocumentReader } from '../exams/import/documents/worker.js';
 import type { Card, CardRepository, CardText, Exam, ExamRepository } from '../exams/repository.js';
 import type { CardProgress, Grade } from '../scheduler/index.js';
 import type { ProgressRepository } from '../study/repository.js';
@@ -194,5 +195,6 @@ export function createTestServices(overrides: Partial<Services['auth']> = {}): S
       ...overrides,
     },
     study: { ...createInMemoryStudyRepositories(), today: () => TEST_TODAY },
+    documents: { reader: createDocumentReader(), rateLimit: { windowMs: 60_000, limit: 100 } },
   };
 }

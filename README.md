@@ -20,6 +20,12 @@ Built for Hebrew speakers (full RTL), for students and for kids whose parent man
 - **Exams and cards.** Each exam has a date and a daily time budget (5–60 minutes). Cards are
   written one by one, pasted as text, or imported from CSV, XLS or XLSX, with a preview that
   flags bad rows and duplicates before anything is saved.
+- **Cards from a document.** Upload a summary or worksheet as PDF or Word (.docx) and the app
+  suggests term/definition cards with plain rules, no AI: "מושג – הגדרה" lines, bold terms,
+  definition sentences ("X הוא…", "X is a…"), two-column tables and glossary sections. It also
+  repairs reversed Hebrew from PDFs. Each suggestion says why it was found. You edit or uncheck
+  suggestions, and you can mark more terms by highlighting them in the text. Nothing is saved,
+  the file included, until you add the cards.
 - **Exam-aware scheduler.** New cards are spread evenly up to two days before the exam. Reviews
   follow SM-2 but are capped before the exam day. Every card is checked once more in the last two
   days. Skipped days rebalance by themselves. When the plan does not fit in the daily time, the

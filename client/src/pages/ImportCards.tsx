@@ -1,8 +1,16 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { previewImport, saveImport, type ImportPreview, type ImportSource } from '../api/exams';
+import { analyzeDocument, type DocumentAnalysis } from '../api/documents';
+import {
+  LIMITS,
+  previewImport,
+  saveImport,
+  type ImportPreview,
+  type ImportSource,
+} from '../api/exams';
 import { FormError } from '../components/FormError';
 import { Masthead } from '../components/Masthead';
+import { DocumentReview } from '../documents/DocumentReview';
 import { useFormAction } from '../hooks/useFormAction';
 import { addCardsLabel, addedText, duplicatesText, foundText, rowErrorsText } from '../lib/format';
 import { examPath } from '../lib/paths';
@@ -18,12 +26,16 @@ interface Checked {
 
 /**
  * /exams/:examId/import: paste a list or upload a spreadsheet, see what would be added
- * (a dry run on the server), then add it.
+ * (a dry run on the server), then add it. A PDF or Word document opens DocumentReview instead.
  */
 export function ImportCards() {
   const examId = useParams().examId ?? '';
   const [text, setText] = useState('');
   const [checked, setChecked] = useState<Checked | null>(null);
+  const [reviewing, setReviewing] = useState<{
+    fileName: string;
+    analysis: DocumentAnalysis;
+  } | null>(null);
 
   async function check(source: ImportSource) {
     setChecked({ source, preview: await previewImport(examId, source) });
@@ -36,6 +48,24 @@ export function ImportCards() {
     upload.append('file', form.get('file') ?? '');
     await check(upload);
   });
+  const [documentState, readDocument, readingDocument] = useFormAction(async (form) => {
+    const file = form.get('file');
+    const upload = new FormData();
+    upload.append('file', file ?? '');
+    const analysis = await analyzeDocument(examId, upload);
+    setReviewing({ fileName: file instanceof File ? file.name : '', analysis });
+  });
+
+  if (reviewing) {
+    return (
+      <DocumentReview
+        examId={examId}
+        fileName={reviewing.fileName}
+        analysis={reviewing.analysis}
+        onBack={() => setReviewing(null)}
+      />
+    );
+  }
 
   return (
     <main className="page">
@@ -53,8 +83,8 @@ export function ImportCards() {
         ) : (
           <>
             <p className="lede">
-              כל שורה היא כרטיסייה: מושג, מקף, ואז ההגדרה. אפשר גם להעתיק שתי עמודות מ-Excel. לפני
-              ההוספה תראו מה נמצא.
+              כל שורה היא כרטיסייה: מושג, מקף, ואז ההגדרה. אפשר גם להעתיק שתי עמודות מ-Excel, או
+              להעלות סיכום ולמצוא בו מושגים. לפני ההוספה תראו מה נמצא.
             </p>
 
             <form action={checkPaste} className="form" aria-labelledby="paste-title">
@@ -68,10 +98,34 @@ export function ImportCards() {
 
             <form action={checkFile} className="form" aria-labelledby="file-title">
               <h2 id="file-title">או העלאת קובץ</h2>
-              <FileField />
+              <FileField
+                label="קובץ CSV או Excel"
+                accept=".csv,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                hint={
+                  <>
+                    עמודה ראשונה: מושג. עמודה שנייה: הגדרה. עד 2,000 שורות.{' '}
+                    <a href="/sample-cards.csv" download>
+                      הורדת קובץ לדוגמה
+                    </a>
+                  </>
+                }
+              />
               <FormError message={fileState.error} />
               <button type="submit" className="button" disabled={checkingFile}>
                 {checkingFile ? 'בודקים…' : 'בדיקת הקובץ'}
+              </button>
+            </form>
+
+            <form action={readDocument} className="form" aria-labelledby="document-title">
+              <h2 id="document-title">או ממסמך (PDF או Word)</h2>
+              <FileField
+                label="סיכום, מצגת או דף עבודה"
+                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                hint={`נחפש בו מושגים והגדרות, ותוכלו לסמן עוד בעצמכם. עד ${LIMITS.documentMaxMb}MB ו-${LIMITS.documentMaxPages} עמודים. הקובץ לא נשמר.`}
+              />
+              <FormError message={documentState.error} />
+              <button type="submit" className="button" disabled={readingDocument}>
+                {readingDocument ? 'קוראים את המסמך…' : 'חיפוש מושגים במסמך'}
               </button>
             </form>
           </>
@@ -102,25 +156,22 @@ function PasteBox({ value, onChange }: { value: string; onChange: (text: string)
   );
 }
 
-function FileField() {
+function FileField({ label, accept, hint }: { label: string; accept: string; hint: ReactNode }) {
   const id = useId();
   return (
     <div className="field">
-      <label htmlFor={id}>קובץ CSV או Excel</label>
+      <label htmlFor={id}>{label}</label>
       <input
         id={id}
         name="file"
         type="file"
         required
         className="file-input"
-        accept=".csv,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        accept={accept}
         aria-describedby={`${id}-hint`}
       />
       <p id={`${id}-hint`} className="field-hint">
-        עמודה ראשונה: מושג. עמודה שנייה: הגדרה. עד 2,000 שורות.{' '}
-        <a href="/sample-cards.csv" download>
-          הורדת קובץ לדוגמה
-        </a>
+        {hint}
       </p>
     </div>
   );

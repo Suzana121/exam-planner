@@ -1848,3 +1848,455 @@ mark {
 .family-exam-empty {
   grid-column: 1 / -1;
 }
+
+/* ---- Cards from a document ---- */
+
+.document-review {
+  display: grid;
+  gap: var(--line);
+  align-content: start;
+  max-width: 76rem;
+  /* Room for the sticky add bar. */
+  padding-block: var(--line) calc(var(--line) * 5);
+}
+
+.review-head {
+  display: grid;
+  gap: calc(var(--line) / 2);
+}
+
+.review-head h1 {
+  font-size: var(--step-3);
+  line-height: calc(var(--line) * 1.75);
+}
+
+.review-file {
+  color: var(--ink-soft);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.review-warnings {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding-inline-start: 1rem;
+  border-inline-start: 4px solid var(--margin-red);
+  list-style: none;
+}
+
+.review-switch {
+  display: flex;
+  gap: 0.5rem;
+  border-bottom: 2px solid var(--ink);
+}
+
+.review-switch .tab {
+  margin-bottom: -2px;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.review-switch .tab[aria-pressed='true'] {
+  border-bottom-color: var(--margin-red);
+}
+
+.review-columns {
+  display: grid;
+  gap: calc(var(--line) * 1.5);
+  align-items: start;
+}
+
+/* Phones: one panel at a time. */
+.review-columns[data-view='cards'] .review-text,
+.review-columns[data-view='text'] .review-cards {
+  display: none;
+}
+
+@media (min-width: 52rem) {
+  .review-switch {
+    display: none;
+  }
+
+  .review-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  }
+
+  .review-columns[data-view] .review-text,
+  .review-columns[data-view] .review-cards {
+    display: grid;
+  }
+
+  /* The text stays in view while the list scrolls past it. */
+  .review-text {
+    position: sticky;
+    top: var(--line);
+    max-height: calc(100dvh - var(--line) * 5);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+.review-cards,
+.review-text {
+  display: grid;
+  gap: calc(var(--line) / 2);
+  align-content: start;
+}
+
+.review-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.review-panel-head h2 {
+  font-size: var(--step-1);
+}
+
+/* Each suggestion is a small index card: white, ink border, the red line under its top. */
+.draft-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.draft-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: start;
+  padding: 0.75rem;
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--rule);
+  border-radius: var(--radius-sheet);
+  background: rgb(255 255 255 / 0.7);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 9rem;
+  transition: border-color 120ms ease-out;
+}
+
+.draft-card[data-checked] {
+  border-color: var(--ink);
+  border-top-color: var(--margin-red);
+  background: #fff;
+}
+
+/* The 24px box gets a 44px hit area from its label. */
+.draft-check-hit {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.5rem;
+  cursor: pointer;
+}
+
+.draft-check {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.draft-fields {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.draft-front,
+.draft-back,
+.pick-form input {
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  /* At least 16px, so phones do not zoom in on focus. */
+  font-size: max(1rem, var(--step-0));
+}
+
+.draft-front {
+  font-weight: 700;
+}
+
+.draft-back {
+  min-height: calc(var(--line) * 2);
+  line-height: var(--line);
+  field-sizing: content;
+  resize: vertical;
+}
+
+.draft-front:focus-visible,
+.draft-back:focus-visible,
+.pick-form input:focus-visible {
+  outline: none;
+  border-bottom: 2px solid var(--ink);
+  background: var(--paper);
+}
+
+.draft-front[aria-invalid='true'],
+.draft-back[aria-invalid='true'] {
+  border-bottom: 2px solid var(--margin-red);
+}
+
+.draft-why {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.draft-remove {
+  min-height: 2.75rem;
+}
+
+/* What is marked so far. */
+.pick-bar {
+  padding-block: 0.5rem;
+}
+
+.pick-bar[data-active] {
+  display: grid;
+  gap: 0.25rem;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sheet);
+  background: #fff;
+}
+
+.pick-text {
+  font-weight: 700;
+  /* The marked side carries the same pen stroke as in the text. */
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+
+.pick-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.pick-form input {
+  flex: 1 1 12rem;
+  min-height: 2.75rem;
+}
+
+.pick-form .button {
+  min-height: 2.75rem;
+  padding-inline: 1.25rem;
+}
+
+/* The document, written on the ruled page; a quiet rule line leaves room for margin ticks. */
+.doc-text {
+  position: relative;
+  display: grid;
+  padding-inline-start: 0.25rem;
+  border-inline-start: 2px solid var(--rule);
+}
+
+.doc-page {
+  margin-block: calc(var(--line) / 2) 0;
+  padding-inline-start: 1.25rem;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.doc-block {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+  gap: 0 0.75rem;
+  align-items: start;
+  content-visibility: auto;
+  contain-intrinsic-size: auto calc(var(--line) * 2);
+}
+
+.doc-content {
+  margin: 0;
+  padding-block: 0.25rem;
+  overflow-wrap: break-word;
+  user-select: text;
+}
+
+h3.doc-content {
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  font-weight: 400;
+  line-height: calc(var(--line) * 1.25);
+  padding-block-start: calc(var(--line) / 2);
+}
+
+.doc-block[data-kind='listItem'] .doc-content {
+  padding-inline-start: 1.25rem;
+  text-indent: -1.25rem;
+}
+
+.doc-block[data-kind='listItem'] .doc-content::before {
+  content: '•';
+  display: inline-block;
+  width: 1.25rem;
+  text-indent: 0;
+  color: var(--ink-soft);
+}
+
+/* A suggestion came from here: a tick at the start, as a teacher would mark it. It has its own
+   column, since content-visibility clips anything drawn outside the block. */
+.doc-block::before {
+  content: '';
+  padding-block-start: 0.25rem;
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.doc-block[data-used]::before {
+  content: '✓';
+}
+
+.doc-cells {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 0 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.doc-cells > :first-child {
+  font-weight: 700;
+}
+
+.doc-mark {
+  display: flex;
+  align-items: start;
+}
+
+.doc-mark .link {
+  min-height: 2.75rem;
+  font-size: 0.95rem;
+}
+
+.link-quiet {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.doc-mark-choices {
+  display: flex;
+  gap: 0.75rem;
+}
+
+/* On a mouse, the quiet "סימון" waits for hover or focus; on touch it is always there. */
+@media (hover: hover) and (pointer: fine) {
+  .doc-mark .link-quiet {
+    opacity: 0;
+    transition: opacity 120ms ease-out;
+  }
+
+  .doc-block:hover .doc-mark .link-quiet,
+  .doc-mark .link-quiet:focus-visible,
+  .doc-mark-choices .link-quiet {
+    opacity: 1;
+  }
+}
+
+.doc-text ::selection {
+  background: var(--rule);
+  color: var(--ink);
+}
+
+.selection-actions {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.4rem;
+  border: 2px solid var(--ink);
+  /* Concentric with the buttons inside it. */
+  border-radius: calc(var(--radius-sheet) + 0.4rem);
+  background: #fff;
+  animation: selection-actions-in 140ms ease-out;
+}
+
+.selection-actions .button {
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  white-space: nowrap;
+}
+
+@keyframes selection-actions-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* The add bar stays under the thumb, and never covers the field being edited. */
+:root:has(.review-bar) {
+  scroll-padding-block-end: 6rem;
+}
+
+.review-bar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 5;
+  border-top: 2px solid var(--ink);
+  background: var(--paper);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.review-bar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  max-width: 76rem;
+  margin-inline: auto;
+  padding: 0.75rem clamp(1rem, 4vw, 2.5rem);
+}
+
+.review-bar-inner .button[type='submit'] {
+  flex: 1 1 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.review-bar-inner .link {
+  padding-inline: 0.5rem;
+}
+
+.review-bar-inner .form-error {
+  flex-basis: 100%;
+}
+
+@media (min-width: 52rem) {
+  .review-bar-inner .button[type='submit'] {
+    flex: 0 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selection-actions {
+    animation: none;
+  }
+
+  .draft-card,
+  .doc-mark .link-quiet {
+    transition: none;
+  }
+}

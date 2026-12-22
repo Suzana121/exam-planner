@@ -223,6 +223,46 @@ describe('POST /api/exams/:id/cards/import', () => {
     expect(res.body.error).toMatch(/יותר מ-2,000 שורות/);
   });
 
+  it('saves chosen cards sent as JSON, skipping ones the exam has', async () => {
+    const { agent } = await signUpGuardian(app);
+    const exam = await examOf(agent);
+    await agent.post(`${exam}/cards`).send({ front: 'תא', back: 'יחידת החיים' });
+    const cards = [
+      { front: ' תא ', back: 'יחידת החיים' },
+      { front: 'גן', back: 'קטע של DNA' },
+      { front: 'גן', back: 'קטע של DNA' },
+    ];
+
+    const preview = await agent
+      .post(`${exam}/cards/import?dryRun=true`)
+      .send({ cards })
+      .expect(200);
+    const saved = await agent.post(`${exam}/cards/import`).send({ cards }).expect(201);
+
+    expect(preview.body.cards).toEqual([{ row: 2, front: 'גן', back: 'קטע של DNA' }]);
+    expect(saved.body).toMatchObject({ added: 1, duplicates: [{ row: 1 }, { row: 3 }] });
+    expect((await agent.get(`${exam}/cards`)).body.cards).toHaveLength(2);
+  });
+
+  it.each([
+    ['no cards', { cards: [] }, /לא נבחרו כרטיסיות/],
+    ['an empty side', { cards: [{ front: 'תא', back: '  ' }] }, /חסרה הגדרה/],
+    ['a side too long', { cards: [{ front: 'תא', back: 'א'.repeat(501) }] }, /ארוכה מדי/],
+    ['not a list', { cards: 'תא' }, /לא נבחרו כרטיסיות/],
+    [
+      'more than 2,000',
+      { cards: Array.from({ length: 2_001 }, (_, i) => ({ front: `${i}`, back: 'x' })) },
+      /יותר מ-2,000/,
+    ],
+  ])('refuses JSON cards with %s', async (_name, body, message) => {
+    const { agent } = await signUpGuardian(app);
+    const exam = await examOf(agent);
+
+    const res = await agent.post(`${exam}/cards/import`).send(body).expect(400);
+
+    expect(res.body.error).toMatch(message);
+  });
+
   it('keeps another family out', async () => {
     const owner = await signUpGuardian(app);
     const stranger = await signUpGuardian(app);

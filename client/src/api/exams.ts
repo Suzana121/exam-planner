@@ -50,8 +50,13 @@ export interface ImportPreview {
   duplicates: { row: number; message: string }[];
 }
 
-/** Mirrors server/src/exams/schemas.ts. */
-export const LIMITS = { titleMax: 100, cardTextMax: 500 } as const;
+/** Mirrors server/src/exams/schemas.ts and the document reader (exams/import/documents/). */
+export const LIMITS = {
+  titleMax: 100,
+  cardTextMax: 500,
+  documentMaxMb: 10,
+  documentMaxPages: 200,
+} as const;
 
 /** The API path of one exam; study routes hang off it too. */
 export const examApiPath = (id: string) => `/api/exams/${encodeURIComponent(id)}`;
@@ -91,8 +96,8 @@ export const updateCard = (examId: string, cardId: string, body: Partial<CardTex
 export const deleteCard = (examId: string, cardId: string) =>
   apiFetch<void>(`${cardsPath(examId)}/${encodeURIComponent(cardId)}`, { method: 'DELETE' });
 
-/** Pasted text, or a FormData with one `file`. */
-export type ImportSource = { text: string } | FormData;
+/** Pasted text, cards chosen on the client (e.g. from a document), or a spreadsheet upload. */
+export type ImportSource = { text: string } | { cards: CardText[] } | FormData;
 
 const importRequest = (source: ImportSource) =>
   source instanceof FormData

@@ -1,14 +1,20 @@
 import express, { Router, type RequestHandler } from 'express';
-import multer, { MulterError } from 'multer';
 import { z } from 'zod';
 import { authOf } from '../auth/session.js';
 import { EXAM_NOT_FOUND } from '../exams/access.js';
-import { planImport, type ImportPreview, type RawRow } from '../exams/import/plan.js';
+import {
+  MAX_IMPORT_ROWS,
+  planImport,
+  tooManyRows,
+  type ImportPreview,
+  type RawRow,
+} from '../exams/import/plan.js';
 import { parseSpreadsheet } from '../exams/import/spreadsheet.js';
 import { parsePastedText } from '../exams/import/text.js';
 import type { CardText } from '../exams/repository.js';
 import * as schemas from '../exams/schemas.js';
 import { AppError } from '../http/errors.js';
+import { singleFileUpload } from '../http/upload.js';
 import { validate } from '../http/validate.js';
 import type { CardsDeps } from './cards.js';
 
@@ -19,35 +25,28 @@ const MISSING_TEXT = 'לא הודבק טקסט. הדביקו שורות בצור
 const textBody = z.object({
   text: z.string({ error: MISSING_TEXT }).refine((text) => text.trim() !== '', MISSING_TEXT),
 });
+const NO_CARDS = 'לא נבחרו כרטיסיות. סמנו לפחות כרטיסייה אחת ונסו שוב.';
+/** Cards chosen and edited on the client, e.g. from a document. Same checks as one card. */
+const cardsBody = z.object({
+  cards: z
+    .array(z.object({ front: schemas.front, back: schemas.back }), { error: NO_CARDS })
+    .min(1, NO_CARDS)
+    .max(MAX_IMPORT_ROWS, tooManyRows().message),
+});
 const query = z.object({ dryRun: z.enum(['true', 'false']).optional() });
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 0, parts: 1 },
-}).single('file');
-
-/** Upload problems, in the user's words. Only the request can cause them. */
-function uploadError(err: unknown): AppError {
-  if (!(err instanceof MulterError)) {
-    // The form parser's own errors: the upload was cut off or malformed.
-    return new AppError(400, 'הקובץ לא הגיע בשלמותו. בחרו אותו שוב ונסו שוב.');
-  }
-  if (err.code === 'LIMIT_FILE_SIZE') {
-    return new AppError(
-      413,
-      `הקובץ גדול מ-${MAX_UPLOAD_MB}MB. השאירו בו רק את המושגים וההגדרות, או חלקו אותו לשניים.`,
-    );
-  }
-  return new AppError(400, 'אפשר לשלוח קובץ אחד בלבד. בחרו קובץ אחד ונסו שוב.');
-}
+const upload = singleFileUpload(
+  MAX_UPLOAD_MB,
+  `הקובץ גדול מ-${MAX_UPLOAD_MB}MB. השאירו בו רק את המושגים וההגדרות, או חלקו אותו לשניים.`,
+);
 
 const json = express.json({ limit: MAX_UPLOAD_BYTES });
 
-/** A JSON body (pasted text) or a multipart upload with one `file`; nothing else. */
+/** A JSON body (pasted text or chosen cards) or a multipart upload with one `file`. */
 const parseBody: RequestHandler = (req, res, next) => {
   if (req.is('application/json')) return json(req, res, next);
   if (req.is('multipart/form-data')) {
-    return upload(req, res, (err?: unknown) => next(err ? uploadError(err) : undefined));
+    return upload(req, res, next);
   }
   next(new AppError(415, 'שלחו קובץ או טקסט מודבק. רעננו את הדף ונסו שוב.'));
 };
@@ -57,11 +56,16 @@ function rowsOf(req: express.Request): RawRow[] {
   if (req.is('multipart/form-data')) {
     throw new AppError(400, 'לא נבחר קובץ. בחרו קובץ CSV או Excel ונסו שוב.');
   }
+  if (req.body && typeof req.body === 'object' && 'cards' in req.body) {
+    // Row numbers count the cards as listed, so a problem points at the right one.
+    return cardsBody.parse(req.body).cards.map((card, index) => ({ row: index + 1, ...card }));
+  }
   return parsePastedText(textBody.parse(req.body).text);
 }
 
 /**
- * Adds many cards at once, at /api/exams/:examId/cards/import. With `?dryRun=true` it only
+ * Adds many cards at once, at /api/exams/:examId/cards/import: from pasted text `{ text }`,
+ * chosen cards `{ cards: [{ front, back }] }`, or a spreadsheet. With `?dryRun=true` it only
  * answers what would be added; without it, it saves the valid rows in one transaction.
  *
  * Takes bodies up to 1 MB, so createApp mounts it before the global 10 kB JSON parser.

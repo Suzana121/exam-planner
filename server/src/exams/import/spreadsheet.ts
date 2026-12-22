@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import { AppError } from '../../http/errors.js';
 import { MAX_IMPORT_ROWS, tooManyRows, type RawRow } from './plan.js';
+import { extensionOf, OLE_MAGIC, startsWith, ZIP_MAGIC } from './magic.js';
 import { TOO_BIG, zipUnpackedSize } from './zip.js';
 
 const WRONG_TYPE = 'אפשר להעלות רק קובץ CSV או Excel (xlsx, xls). שמרו את הקובץ באחד מהם ונסו שוב.';
@@ -9,14 +10,8 @@ const UNREADABLE = 'לא הצלחנו לקרוא את הקובץ. פתחו או�
 /** Real 2,000-row sheets unpack to well under 1 MB; anything far bigger is not a word list. */
 const MAX_UNPACKED_BYTES = 10 * 1024 * 1024;
 
-const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04]; // .xlsx
-const OLE_MAGIC = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]; // .xls
-
-const startsWith = (buffer: Buffer, magic: number[]) =>
-  magic.every((byte, i) => buffer[i] === byte);
-
 /** First-row titles that mean "this is a header, not a card". */
-const FRONT_HEADERS = new Set([
+export const FRONT_HEADERS = new Set([
   'מושג',
   'מונח',
   'שאלה',
@@ -26,13 +21,21 @@ const FRONT_HEADERS = new Set([
   'question',
   'word',
 ]);
-const BACK_HEADERS = new Set(['הגדרה', 'תשובה', 'פירוש', 'תרגום', 'back', 'definition', 'answer']);
+export const BACK_HEADERS = new Set([
+  'הגדרה',
+  'תשובה',
+  'פירוש',
+  'תרגום',
+  'back',
+  'definition',
+  'answer',
+]);
 
 type Format = 'csv' | 'xlsx' | 'xls';
 
 /** The name says what the user meant; the bytes must agree, so a renamed file is caught. */
 function formatOf(buffer: Buffer, fileName: string): Format {
-  const extension = /\.([a-z]+)$/i.exec(fileName)?.[1]?.toLowerCase();
+  const extension = extensionOf(fileName);
   if (extension === 'xlsx' && startsWith(buffer, ZIP_MAGIC)) return 'xlsx';
   if (extension === 'xls' && startsWith(buffer, OLE_MAGIC)) return 'xls';
   // A CSV is text: binary spreadsheets renamed to .csv are refused.
