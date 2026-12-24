@@ -5,7 +5,7 @@ import { getStudySession, type Grade, type Phase, type StudySession } from '../a
 import { useSession } from '../auth/AuthContext';
 import { FormError } from '../components/FormError';
 import { PageStatus } from '../components/PageStatus';
-import { useUnsavedGuard } from '../shell/AppShell';
+import { useUnsavedGuard } from '../shell/leaveGuard';
 import { useLoad } from '../hooks/useLoad';
 import { aboutMinutesText, cardsText, sheetOf, todayText, tomorrowText } from '../lib/format';
 import { examPath, examsListPath, importPath, newExamPath } from '../lib/paths';

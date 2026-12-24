@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useReducer, useState, type Dispatch } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { useOwnExams, useUnsavedGuard } from '../shell/AppShell';
+import { useOwnExams } from '../shell/AppShell';
+import { useUnsavedGuard } from '../shell/leaveGuard';
 import type { DocumentAnalysis } from '../api/documents';
 import { saveImport } from '../api/exams';
 import { FormError } from '../components/FormError';

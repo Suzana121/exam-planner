@@ -19,6 +19,7 @@ import { useLoad, type Load } from '../hooks/useLoad';
 import { daysLeftShortText } from '../lib/format';
 import { examPath, NEW_EXAM_PATH } from '../lib/paths';
 import { Icon } from './Icon';
+import { LeaveGuardContext, useAskBeforeLeaving, useLeaveGuard } from './leaveGuard';
 import { Logo } from './Logo';
 import {
   focusExamOf,
@@ -51,22 +52,6 @@ export function useOwnExams(): OwnExams {
   return value;
 }
 
-/** Lets a page with unsaved work (practice, document review) hold the shell's links. */
-const UnsavedContext = createContext<((unsaved: boolean) => void) | null>(null);
-
-/**
- * While `unsaved` is true, the sidebar, tab bar and account menu ask before leaving the page,
- * as the page's own exit link does.
- */
-export function useUnsavedGuard(unsaved: boolean) {
-  const setUnsaved = use(UnsavedContext);
-  useEffect(() => {
-    if (!setUnsaved) return;
-    setUnsaved(unsaved);
-    return () => setUnsaved(false);
-  }, [setUnsaved, unsaved]);
-}
-
 /** How many upcoming exams the sidebar lists; the home page has them all. */
 const SIDEBAR_EXAMS = 5;
 
@@ -95,31 +80,25 @@ function SignedInShell({ session }: { session: Session }) {
   const focus = focusExamOf(list);
   // Practice takes the whole phone screen: its answers sit at the bottom, under the thumb.
   const focusMode = useMatch('/exams/:examId/practice') !== null;
-  const [unsaved, setUnsaved] = useState(false);
-  const [leavingTo, setLeavingTo] = useState<string | null>(null);
+  const guard = useLeaveGuard();
   const navigate = useNavigate();
 
   // One check for every shell link: a page's unsaved work is not dropped by the chrome around it.
   function holdLinks(event: MouseEvent) {
-    if (!unsaved) return;
+    if (!guard.unsaved) return;
     const link = (event.target as HTMLElement).closest('a');
     // Links inside the page are its own to guard; the skip link stays on the page.
     if (!link || link.closest('#main') || link.getAttribute('href')?.startsWith('#')) return;
     event.preventDefault();
     event.stopPropagation();
     (document.querySelector('[popover]:popover-open') as HTMLElement | null)?.hidePopover();
-    setLeavingTo(link.getAttribute('href'));
-  }
-
-  function leave(to: string) {
-    setLeavingTo(null);
-    setUnsaved(false);
-    navigate(to);
+    const to = link.getAttribute('href') ?? '/';
+    guard.ask(() => navigate(to));
   }
 
   return (
     <OwnExamsContext value={ownExams}>
-      <UnsavedContext value={setUnsaved}>
+      <LeaveGuardContext value={guard.value}>
         <div
           className="shell"
           data-focus={focusMode ? 'true' : undefined}
@@ -170,9 +149,7 @@ function SignedInShell({ session }: { session: Session }) {
           </aside>
 
           <main id="main" className="shell-main" tabIndex={-1}>
-            {leavingTo !== null && unsaved ? (
-              <LeaveAsk onStay={() => setLeavingTo(null)} onLeave={() => leave(leavingTo)} />
-            ) : null}
+            {guard.pending ? <LeaveAsk onStay={guard.stay} onLeave={guard.leave} /> : null}
             <Outlet />
           </main>
 
@@ -180,7 +157,7 @@ function SignedInShell({ session }: { session: Session }) {
             <TabBar session={session} role={role} links={tabLinks(role, focus)} />
           )}
         </div>
-      </UnsavedContext>
+      </LeaveGuardContext>
     </OwnExamsContext>
   );
 }
@@ -221,6 +198,7 @@ function Who({ session, role }: { session: Session; role: ShellRole }) {
 function AccountActions({ session, role }: { session: Session; role: ShellRole }) {
   const { signOut } = useAuth();
   const navigate = useNavigate();
+  const askBeforeLeaving = useAskBeforeLeaving();
   const [error, setError] = useState<string | null>(null);
 
   async function handleSignOut() {
@@ -244,7 +222,15 @@ function AccountActions({ session, role }: { session: Session; role: ShellRole }
           הוספת פרופיל לילד
         </Link>
       ) : null}
-      <button type="button" className="link" onClick={handleSignOut}>
+      <button
+        type="button"
+        className="link"
+        onClick={(event) => {
+          // From the phone's menu: close it, so the question (or the front page) shows.
+          (event.currentTarget.closest('[popover]') as HTMLElement | null)?.hidePopover();
+          askBeforeLeaving(() => void handleSignOut());
+        }}
+      >
         יציאה
       </button>
       <FormError message={error} />

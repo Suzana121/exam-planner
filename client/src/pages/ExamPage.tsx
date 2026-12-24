@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef, useState, type Ref } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type Ref } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import {
   addCard,
@@ -23,6 +23,7 @@ import { textOf, useFormAction } from '../hooks/useFormAction';
 import { useLoad } from '../hooks/useLoad';
 import { daysLeftText, formatDay, practiceLabel, todayText } from '../lib/format';
 import { examsListPath, practicePath } from '../lib/paths';
+import { useOwnExams } from '../shell/AppShell';
 
 type CardsUpdate = (update: (cards: Card[]) => Card[]) => void;
 
@@ -49,6 +50,20 @@ export function ExamPage() {
     (update) => setData(([exam, body]) => [exam, { cards: update(body.cards) }]),
     [setData],
   );
+
+  // The shell's links depend on whether an exam has cards (progress, the exam today is about).
+  const { refresh } = useOwnExams();
+  const hasCards = load.status === 'ready' ? load.data[1].cards.length > 0 : null;
+  const hadCards = useRef(hasCards);
+  useEffect(() => {
+    // null while another exam loads, so moving between exams is not a change.
+    if (hasCards === null || hadCards.current === null) {
+      hadCards.current = hasCards;
+      return;
+    }
+    if (hadCards.current !== hasCards) refresh();
+    hadCards.current = hasCards;
+  }, [hasCards, refresh]);
 
   if (load.status !== 'ready') return <PageStatus load={load} />;
 
