@@ -6,25 +6,25 @@ import { todayText } from '../lib/format';
 
 export function Landing() {
   return (
-    <main className="page">
+    <main className="guest">
       <Masthead>
         <Link to="/login" className="link">
           כניסה
         </Link>
       </Masthead>
 
-      <section className="hero" aria-labelledby="hero-title">
-        <div className="hero-copy">
+      <section className="landing" aria-labelledby="hero-title">
+        <div className="landing-copy">
           <h1 id="hero-title">כמה דקות ביום, וביום המבחן הכול יושב בראש.</h1>
           <p>
             מכניסים תאריך מבחן ואת החומר, ומקבלים כל יום סט קצר של כרטיסיות חזרה. התוכנית מסתדרת
             מחדש לבד אם מדלגים על יום, כך שכל החומר נחזר לפני המבחן.
           </p>
           <div className="actions">
-            <Link to="/register" className="button">
+            <Link to="/register" className="button button-today button-large">
               הרשמה
             </Link>
-            <Link to="/login" className="button button-quiet">
+            <Link to="/login" className="button button-quiet button-large">
               כבר יש לי חשבון
             </Link>
           </div>

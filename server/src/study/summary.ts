@@ -1,7 +1,7 @@
 import type { CalendarDay } from '../calendar/day.js';
 import type { ExamWithCardCount } from '../exams/repository.js';
 import { readinessOf } from '../scheduler/index.js';
-import { activityFrom, currentStreak } from './activity.js';
+import { activityFrom, activityOf, type DayAnswers } from './activity.js';
 import type { ProgressRepository } from './repository.js';
 
 export interface SummaryDeps {
@@ -19,6 +19,8 @@ export interface ExamSummary {
 export interface LearnerSummary {
   streak: number;
   answeredToday: number;
+  /** Answers on each of the last seven days, oldest first, across all the learner's exams. */
+  week: DayAnswers[];
 }
 
 /**
@@ -54,13 +56,9 @@ export async function summarizeExams(
     /** Across all the learner's exams: a day counts if any exam got an answer. */
     learner(ownerId: string): LearnerSummary {
       const own = exams.filter((exam) => exam.ownerId === ownerId);
-      return {
-        streak: currentStreak(
-          own.flatMap((exam) => answersOf.get(exam.id) ?? []),
-          today,
-        ),
-        answeredToday: own.reduce((sum, exam) => sum + answeredToday(exam.id), 0),
-      };
+      const rows = own.flatMap((exam) => answersOf.get(exam.id) ?? []);
+      const activity = activityOf(rows, today);
+      return { streak: activity.streak, answeredToday: activity.answeredToday, week: activity.days };
     },
   };
 }

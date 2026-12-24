@@ -4,8 +4,8 @@ import { getExam, type Exam } from '../api/exams';
 import { getStudySession, type Grade, type Phase, type StudySession } from '../api/study';
 import { useSession } from '../auth/AuthContext';
 import { FormError } from '../components/FormError';
-import { Masthead } from '../components/Masthead';
 import { PageStatus } from '../components/PageStatus';
+import { useUnsavedGuard } from '../shell/leaveGuard';
 import { useLoad } from '../hooks/useLoad';
 import { aboutMinutesText, cardsText, sheetOf, todayText, tomorrowText } from '../lib/format';
 import { examPath, examsListPath, importPath, newExamPath } from '../lib/paths';
@@ -106,17 +106,15 @@ function PracticeGate({ exam, session }: { exam: Exam; session: StudySession }) 
 /** A page with one message and its actions, instead of practice. */
 function Notice({ exam, title, children }: { exam: Exam; title: string; children: ReactNode }) {
   return (
-    <main className="page">
-      <Masthead>
-        <Link to={examPath(exam.id)} className="link">
+    <div className="page">
+      <section className="panel practice-notice" aria-labelledby="notice-title">
+        <Link to={examPath(exam.id)} className="back-link">
           חזרה ל{exam.title}
         </Link>
-      </Masthead>
-      <section className="practice-notice" aria-labelledby="notice-title">
         <h1 id="notice-title">{title}</h1>
         {children}
       </section>
-    </main>
+    </div>
   );
 }
 
@@ -125,15 +123,16 @@ type PracticeApi = ReturnType<typeof usePractice>;
 function Practice({ exam, first }: { exam: Exam; first: StudySession }) {
   const practice = usePractice(exam.id, first);
   const { stage } = practice.state;
+  useUnsavedGuard(practice.unsaved);
   // Leaving now would drop answers not saved yet, so the exit link asks first.
   const [confirmExit, setConfirmExit] = useState(false);
 
   return (
-    <main className="page practice-page">
+    <div className="page practice-page">
       <header className="practice-bar">
         <Link
           to={examPath(exam.id)}
-          className="link"
+          className="back-link"
           onClick={(event) => {
             if (!practice.unsaved) return;
             event.preventDefault();
@@ -165,7 +164,7 @@ function Practice({ exam, first }: { exam: Exam; first: StudySession }) {
       {stage === 'intro' ? <Intro exam={exam} practice={practice} /> : null}
       {stage === 'practice' ? <CardStage practice={practice} /> : null}
       {stage === 'done' ? <Finish exam={exam} practice={practice} /> : null}
-    </main>
+    </div>
   );
 }
 
@@ -207,7 +206,7 @@ function Intro({ exam, practice }: { exam: Exam; practice: PracticeApi }) {
   const over = session.overCapacity;
   const lastLook = session.phase === 'examDay';
   return (
-    <section className="practice-intro" aria-labelledby="intro-title">
+    <section className="panel practice-intro" aria-labelledby="intro-title">
       <h1 id="intro-title">{lastLook ? 'מבט אחרון לפני המבחן' : 'התרגול של היום'}</h1>
       <p className="practice-intro-exam">{exam.title}</p>
       <p className="practice-today">
@@ -225,7 +224,12 @@ function Intro({ exam, practice }: { exam: Exam; practice: PracticeApi }) {
         </div>
       ) : null}
 
-      <button type="button" className="button practice-start" autoFocus onClick={practice.start}>
+      <button
+        type="button"
+        className="button button-today button-large practice-start"
+        autoFocus
+        onClick={practice.start}
+      >
         {lastLook ? 'התחלת המבט האחרון' : 'התחלת התרגול'}
       </button>
       <FormError message={error} />
@@ -387,7 +391,7 @@ function Finish({ exam, practice }: { exam: Exam; practice: PracticeApi }) {
   }, []);
 
   return (
-    <section className="practice-finish" aria-labelledby="finish-title">
+    <section className="panel practice-finish" aria-labelledby="finish-title">
       <TearOff daysLeft={over ? -1 : exam.daysLeft} tear={finishedNow && !lastLook && !over} />
       <div className="practice-finish-copy">
         <h1 id="finish-title" tabIndex={-1} ref={headingRef}>

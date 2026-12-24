@@ -33,7 +33,7 @@ describe('/api/exams', () => {
     });
     expect(list.body).toEqual({
       exams: [{ ...created.body.exam, cardCount: 1, readiness: 0, answeredToday: 0 }],
-      learner: { streak: 0, answeredToday: 0 },
+      learner: { streak: 0, answeredToday: 0, week: expect.any(Array) },
     });
   });
 

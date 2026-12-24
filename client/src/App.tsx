@@ -12,6 +12,7 @@ import { Login } from './pages/Login';
 import { PracticePage } from './pages/Practice';
 import { Profiles } from './pages/Profiles';
 import { Register } from './pages/Register';
+import { AppShell } from './shell/AppShell';
 
 // Importing is visited now and then, so its screen loads only when opened.
 const ImportCards = lazy(() =>
@@ -29,28 +30,33 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <Routes>
-          <Route index element={<FrontPage />} />
           <Route element={<GuestOnly />}>
             <Route path="register" element={<Register />} />
             <Route path="login" element={<Login />} />
           </Route>
           <Route element={<RequireSession />}>
+            {/* "Who's studying?" comes before any profile's screens, so it has no shell. */}
             <Route path="profiles" element={<Profiles />} />
-            <Route path="exams/new" element={<NewExam />} />
-            <Route path="exams/:examId" element={<ExamPage />} />
-            <Route path="exams/:examId/edit" element={<EditExam />} />
-            <Route path="exams/:examId/practice" element={<PracticePage />} />
-            <Route path="exams/:examId/progress" element={<ExamProgressPage />} />
-            <Route
-              path="exams/:examId/import"
-              element={
-                <Suspense fallback={null}>
-                  <ImportCards />
-                </Suspense>
-              }
-            />
-            <Route element={<RequireGuardian />}>
-              <Route path="children" element={<Children />} />
+          </Route>
+          <Route element={<AppShell />}>
+            <Route index element={<FrontPage />} />
+            <Route element={<RequireSession />}>
+              <Route path="exams/new" element={<NewExam />} />
+              <Route path="exams/:examId" element={<ExamPage />} />
+              <Route path="exams/:examId/edit" element={<EditExam />} />
+              <Route path="exams/:examId/practice" element={<PracticePage />} />
+              <Route path="exams/:examId/progress" element={<ExamProgressPage />} />
+              <Route
+                path="exams/:examId/import"
+                element={
+                  <Suspense fallback={null}>
+                    <ImportCards />
+                  </Suspense>
+                }
+              />
+              <Route element={<RequireGuardian />}>
+                <Route path="children" element={<Children />} />
+              </Route>
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

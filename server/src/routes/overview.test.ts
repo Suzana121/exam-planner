@@ -3,6 +3,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp, type Services } from '../app.js';
 import { addDays } from '../calendar/day.js';
+import { lastDays } from '../study/activity.js';
 import { signUpGuardian } from '../test/family.js';
 import { createTestServices, TEST_TODAY } from '../test/services.js';
 
@@ -57,6 +58,7 @@ describe('GET /api/overview', () => {
         displayName: 'נועה',
         streak: 1,
         answeredToday: 1,
+        week: expect.any(Array),
         exams: [
           expect.objectContaining({ id: math, title: 'חשבון', readiness: 50, answeredToday: 1 }),
           expect.objectContaining({
@@ -67,7 +69,14 @@ describe('GET /api/overview', () => {
           }),
         ],
       },
-      { id: omer.id, displayName: 'עומר', streak: 0, answeredToday: 0, exams: [] },
+      {
+        id: omer.id,
+        displayName: 'עומר',
+        streak: 0,
+        answeredToday: 0,
+        week: expect.any(Array),
+        exams: [],
+      },
     ]);
   });
 
@@ -122,7 +131,12 @@ describe('GET /api/exams with progress', () => {
     expect(own.body.exams).toEqual([
       expect.objectContaining({ id: math, cardCount: 4, readiness: 25, answeredToday: 1 }),
     ]);
-    expect(own.body.learner).toEqual({ streak: 1, answeredToday: 1 });
+    expect(own.body.learner).toEqual({
+      streak: 1,
+      answeredToday: 1,
+      // Seven days, oldest first, today last.
+      week: lastDays(TEST_TODAY, 7).map((day) => ({ day, answers: day === TEST_TODAY ? 1 : 0 })),
+    });
     expect(viaGuardian.body).toEqual(own.body);
   });
 });

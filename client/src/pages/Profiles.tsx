@@ -17,9 +17,9 @@ export function Profiles() {
   }
 
   return (
-    <main className="page">
+    <main className="guest">
       <Masthead />
-      <section className="picker" aria-labelledby="picker-title">
+      <section className="panel picker" aria-labelledby="picker-title">
         <h1 id="picker-title">מי לומד עכשיו?</h1>
         <ul className="profile-list">
           {profiles.map((profile) => (

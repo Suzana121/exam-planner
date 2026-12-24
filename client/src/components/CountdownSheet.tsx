@@ -17,7 +17,7 @@ export function CountdownSheet({ daysLeft, examTitle, today }: CountdownSheetPro
         <span className="sheet-number" data-word={unit ? undefined : 'true'}>
           {big}
         </span>
-        <span className="sheet-unit">{sheetCaption(daysLeft, examTitle, unit)}</span>
+        <SheetCaption daysLeft={daysLeft} examTitle={examTitle} unit={unit} />
       </div>
       {today ? (
         <figcaption className="sheet-today">
@@ -28,8 +28,26 @@ export function CountdownSheet({ daysLeft, examTitle, today }: CountdownSheetPro
   );
 }
 
-/** "ימים עד מבחן בביולוגיה"; on the exam day just the title; after it, "מבחן בביולוגיה עבר". */
-function sheetCaption(daysLeft: number, examTitle: string, unit: string | undefined) {
-  if (daysLeft < 0) return `${examTitle} עבר`;
-  return unit ? `${unit} עד ${examTitle}` : examTitle;
+/**
+ * "ימים עד מבחן בביולוגיה"; on the exam day just the title; after it, "מבחן בביולוגיה עבר".
+ * The title has its own span, so a small sheet can show just "ימים".
+ */
+function SheetCaption({
+  daysLeft,
+  examTitle,
+  unit,
+}: {
+  daysLeft: number;
+  examTitle: string;
+  unit: string | undefined;
+}) {
+  if (daysLeft < 0 || !unit) {
+    return <span className="sheet-unit">{daysLeft < 0 ? `${examTitle} עבר` : examTitle}</span>;
+  }
+  return (
+    <span className="sheet-unit">
+      {unit}
+      <span className="sheet-title"> עד {examTitle}</span>
+    </span>
+  );
 }

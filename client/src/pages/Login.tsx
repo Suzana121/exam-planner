@@ -17,9 +17,9 @@ export function Login() {
   }, KEEP);
 
   return (
-    <main className="page">
+    <main className="guest">
       <Masthead />
-      <section className="form-page" aria-labelledby="login-title">
+      <section className="panel auth-panel" aria-labelledby="login-title">
         <h1 id="login-title">כניסה</h1>
 
         <form action={submit} className="form">

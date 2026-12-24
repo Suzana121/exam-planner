@@ -1,9 +1,9 @@
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useOwnExams } from '../shell/AppShell';
 import { createExam, getExam, LIMITS, updateExam, type Exam, type ExamInput } from '../api/exams';
 import { useSession } from '../auth/AuthContext';
 import { Field } from '../components/Field';
 import { FormError } from '../components/FormError';
-import { Masthead } from '../components/Masthead';
 import { PageStatus } from '../components/PageStatus';
 import { textOf, useFormAction } from '../hooks/useFormAction';
 import { useLoad } from '../hooks/useLoad';
@@ -57,12 +57,14 @@ interface ExamFormPageProps {
 
 function ExamFormPage({ title, exam, backTo, save }: ExamFormPageProps) {
   const navigate = useNavigate();
+  const { refresh } = useOwnExams();
   const [state, submit, pending] = useFormAction(async (form) => {
     const saved = await save({
       title: textOf(form, 'title'),
       examDate: textOf(form, 'examDate'),
       dailyMinutes: Number(textOf(form, 'dailyMinutes')),
     });
+    refresh();
     navigate(examPath(saved.id), { replace: !exam });
   }, KEEP);
 
@@ -76,15 +78,14 @@ function ExamFormPage({ title, exam, backTo, save }: ExamFormPageProps) {
     : [...MINUTE_CHOICES, minutes].sort((a, b) => a - b);
 
   return (
-    <main className="page">
-      <Masthead>
-        <Link to={backTo} className="link">
+    <div className="page form-page">
+      <header className="page-head">
+        <Link to={backTo} className="back-link">
           ביטול
         </Link>
-      </Masthead>
-
-      <section className="form-page" aria-labelledby="exam-form-title">
         <h1 id="exam-form-title">{title}</h1>
+      </header>
+      <section className="panel" aria-labelledby="exam-form-title">
         <form action={submit} className="form">
           <Field
             label="שם המבחן"
@@ -128,6 +129,6 @@ function ExamFormPage({ title, exam, backTo, save }: ExamFormPageProps) {
           </button>
         </form>
       </section>
-    </main>
+    </div>
   );
 }

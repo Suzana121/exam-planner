@@ -7,9 +7,14 @@ export type Load<T> =
 /**
  * Loads data for a screen and reloads when `key` changes. A newer load aborts the older one,
  * so a slow answer never overwrites a newer screen. `setData` applies local edits (an added
- * card) without fetching again.
+ * card) without fetching again. With `keepPrevious`, the last data stays on screen while a new
+ * key loads (for chrome such as the sidebar, which should not blink on every navigation).
  */
-export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, key: string) {
+export function useLoad<T>(
+  load: (signal: AbortSignal) => Promise<T>,
+  key: string,
+  { keepPrevious = false }: { keepPrevious?: boolean } = {},
+) {
   const [state, setState] = useState<Load<T> & { key: string }>({ status: 'loading', key });
 
   useEffect(() => {
@@ -26,7 +31,8 @@ export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, key: strin
   }, [key]);
 
   // While a new key loads, the old key's data is not shown as if it were the new one.
-  const current: Load<T> = state.key === key ? state : { status: 'loading' };
+  const current: Load<T> =
+    state.key === key || (keepPrevious && state.status === 'ready') ? state : { status: 'loading' };
 
   // Stable, so rows that receive it can skip re-rendering.
   const setData = useCallback((update: (data: T) => T) => {

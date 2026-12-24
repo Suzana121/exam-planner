@@ -1,7 +1,7 @@
 // What the progress screens say, as pure functions of the API's numbers, so the wording is
 // tested and every screen says it the same way. Neutral phrasing: a guardian reads it too.
-import type { ExamProgress, StudySession } from '../api/study';
-import { aboutMinutesText, answersText, cardsText, daysText } from '../lib/format';
+import type { DayAnswers, ExamProgress, StudySession } from '../api/study';
+import { aboutMinutesText, answersText, cardsText, counted, daysText } from '../lib/format';
 
 /** One line on what the readiness number means, with the counts behind it. */
 export function readinessText(mastered: number, total: number): string {
@@ -14,6 +14,16 @@ export function streakText(streak: number, answeredToday: number): string {
   if (streak === 0) return 'עוד אין רצף. כל יום עם תרגול נספר.';
   if (answeredToday > 0) return `רצף של ${daysText(streak)}, כולל היום.`;
   return `רצף של ${daysText(streak)}. תרגול היום ימשיך אותו.`;
+}
+
+/** How many of the last seven days had practice: forgiving, a skipped day is no failure. */
+export function weekDaysText(days: DayAnswers[]): string {
+  const active = days.filter((day) => day.answers > 0).length;
+  return counted(active, {
+    zero: 'השבוע עוד אין ימי תרגול.',
+    one: `השבוע: יום תרגול אחד מתוך ${days.length}.`,
+    many: (n) => `השבוע: ${n} ימי תרגול מתוך ${days.length}.`,
+  });
 }
 
 /** Today's status in a list: words and a check mark, not colour alone. */

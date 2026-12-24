@@ -1,5 +1,8 @@
 // Hebrew wording for dates and counts, in one place so every screen says them the same way.
 
+/** A calendar day has no time zone: read it as midnight UTC (and format it in UTC). */
+const asUtcDate = (day: string) => new Date(`${day}T00:00:00Z`);
+
 const longDate = new Intl.DateTimeFormat('he-IL', {
   weekday: 'long',
   day: 'numeric',
@@ -11,7 +14,7 @@ const longDate = new Intl.DateTimeFormat('he-IL', {
 
 /** "יום שלישי, 5 בינואר 2027" for "2027-01-05". */
 export function formatDay(day: string): string {
-  return longDate.format(new Date(`${day}T00:00:00Z`));
+  return longDate.format(asUtcDate(day));
 }
 
 /** How far the exam is, in words. */
@@ -29,7 +32,6 @@ export const cardCountText = (count: number) =>
     many: (n) => `${n} כרטיסיות`,
   });
 
-/** The 0 / 1 / many forms of a Hebrew count. */
 /** Hebrew one/many wording for a count, with the number written the Hebrew way. */
 export function counted(
   count: number,
@@ -115,11 +117,42 @@ const weekdayAndDate = new Intl.DateTimeFormat('he-IL', {
 });
 
 /** "ג׳" for a Tuesday: the label under a day in a chart. */
-export const weekdayLetterOf = (day: string) => weekdayLetter.format(new Date(`${day}T00:00:00Z`));
+export const weekdayLetterOf = (day: string) => weekdayLetter.format(asUtcDate(day));
 
 /** "יום ג׳, 22.12". */
-export const shortDay = (day: string) => weekdayAndDate.format(new Date(`${day}T00:00:00Z`));
+export const shortDay = (day: string) => weekdayAndDate.format(asUtcDate(day));
 
 /** "תשובה אחת", "12 תשובות". */
 export const answersText = (count: number) =>
   counted(count, { zero: 'אין תשובות', one: 'תשובה אחת', many: (n) => `${n} תשובות` });
+
+/** Days left in a short list ("היום", "מחר", "29 ימים"). For an exam that has not passed. */
+export const daysLeftShortText = (daysLeft: number) =>
+  counted(daysLeft, { zero: 'היום', one: 'מחר', many: (n) => `${n} ימים` });
+
+/** The way into today's practice; on the exam day it is an optional last look. */
+export const practiceLabel = (phase: string | undefined) =>
+  phase === 'examDay' ? 'מבט אחרון לפני המבחן' : 'לתרגול של היום';
+
+/** "כרטיסייה חדשה אחת", "5 כרטיסיות חדשות". */
+export const newCardsText = (count: number) =>
+  counted(count, { zero: '', one: 'כרטיסייה חדשה אחת', many: (n) => `${n} כרטיסיות חדשות` });
+
+const headingDate = new Intl.DateTimeFormat('he-IL', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'UTC',
+});
+
+/** "יום רביעי, 23 בדצמבר": today, over the home page's title. */
+export const headingDateOf = (day: string) => headingDate.format(asUtcDate(day));
+
+const monthDay = new Intl.DateTimeFormat('he-IL', {
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'UTC',
+});
+
+/** "21 בינואר": an exam's date on a card, where the year goes without saying. */
+export const monthDayOf = (day: string) => monthDay.format(asUtcDate(day));

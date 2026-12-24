@@ -1,11 +1,9 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { addChild, removeChild, type Profile } from '../api/auth';
 import { useAuth, useSession } from '../auth/AuthContext';
 import { ConfirmAction } from '../components/ConfirmAction';
 import { Field } from '../components/Field';
 import { FormError } from '../components/FormError';
-import { Masthead } from '../components/Masthead';
 import { PinField } from '../components/PinField';
 import { textOf, useFormAction } from '../hooks/useFormAction';
 
@@ -22,30 +20,26 @@ export function Children() {
   }, KEEP);
 
   return (
-    <main className="page">
-      <Masthead>
-        <Link to="/" className="link">
-          חזרה לדף הבית
-        </Link>
-      </Masthead>
-
-      <section className="form-page" aria-labelledby="children-title">
+    <div className="page">
+      <header className="page-head">
         <h1 id="children-title">הילדים שלי</h1>
         <p className="lede">
           כל ילד מקבל פרופיל משלו, עם קוד של 4 ספרות. כך אפשר ללמוד על אותו מכשיר בלי להתבלבל.
         </p>
+      </header>
 
+      <div className="children-layout">
         {children.length > 0 ? (
-          <ul className="child-list">
+          <ul className="panel child-list" aria-labelledby="children-title">
             {children.map((child) => (
               <ChildRow key={child.id} child={child} />
             ))}
           </ul>
         ) : (
-          <p className="empty">עוד אין פרופילים לילדים. הוסיפו את הראשון כאן למטה.</p>
+          <p className="panel empty">עוד אין פרופילים לילדים. הוסיפו את הראשון כאן.</p>
         )}
 
-        <form action={add} className="form" aria-labelledby="add-child-title">
+        <form action={add} className="panel form" aria-labelledby="add-child-title">
           <h2 id="add-child-title">הוספת ילד</h2>
           <Field
             label="שם"
@@ -65,8 +59,8 @@ export function Children() {
             {adding ? 'מוסיפים…' : 'הוספה'}
           </button>
         </form>
-      </section>
-    </main>
+      </div>
+    </div>
   );
 }
 

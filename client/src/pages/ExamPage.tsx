@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef, useState, type Ref } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type Ref } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import {
   addCard,
@@ -15,15 +15,15 @@ import {
 import { getStudySession } from '../api/study';
 import { useSession } from '../auth/AuthContext';
 import { ConfirmAction } from '../components/ConfirmAction';
-import { DaysStub } from '../components/DaysStub';
+import { CountdownSheet } from '../components/CountdownSheet';
 import { Field } from '../components/Field';
 import { FormError } from '../components/FormError';
-import { Masthead } from '../components/Masthead';
 import { PageStatus } from '../components/PageStatus';
 import { textOf, useFormAction } from '../hooks/useFormAction';
 import { useLoad } from '../hooks/useLoad';
-import { daysLeftText, formatDay, todayText } from '../lib/format';
+import { daysLeftText, formatDay, practiceLabel, todayText } from '../lib/format';
 import { examsListPath, practicePath } from '../lib/paths';
+import { useOwnExams } from '../shell/AppShell';
 
 type CardsUpdate = (update: (cards: Card[]) => Card[]) => void;
 
@@ -51,6 +51,20 @@ export function ExamPage() {
     [setData],
   );
 
+  // The shell's links depend on whether an exam has cards (progress, the exam today is about).
+  const { refresh } = useOwnExams();
+  const hasCards = load.status === 'ready' ? load.data[1].cards.length > 0 : null;
+  const hadCards = useRef(hasCards);
+  useEffect(() => {
+    // null while another exam loads, so moving between exams is not a change.
+    if (hasCards === null || hadCards.current === null) {
+      hadCards.current = hasCards;
+      return;
+    }
+    if (hadCards.current !== hasCards) refresh();
+    hadCards.current = hasCards;
+  }, [hasCards, refresh]);
+
   if (load.status !== 'ready') return <PageStatus load={load} />;
 
   const [{ exam }, { cards }] = load.data;
@@ -58,53 +72,51 @@ export function ExamPage() {
   const isOwn = exam.ownerId === user.id;
 
   return (
-    <main className="page">
-      <Masthead>
-        <Link to={examsListPath(exam.ownerId, user.id)} className="link">
+    <div className="page">
+      <header className="page-head">
+        <Link to={examsListPath(exam.ownerId, user.id)} className="back-link">
           {isOwn ? 'לכל המבחנים' : `למבחנים של ${ownerName}`}
         </Link>
-      </Masthead>
-
-      <section className="exam-page" aria-labelledby="exam-title">
-        <header className="exam-head">
-          <DaysStub daysLeft={exam.daysLeft} />
-          <h1 id="exam-title">{exam.title}</h1>
-          <p className="lede">
-            {daysLeftText(exam.daysLeft)}, {formatDay(exam.examDate)}. {exam.dailyMinutes} דקות
-            ביום.
-            {isOwn ? null : ` המבחן של ${ownerName}.`}
-          </p>
-          <div className="actions">
-            {cards.length > 0 ? (
-              <Link to="progress" className="button">
-                ההתקדמות
-              </Link>
-            ) : null}
-            <Link to="import" className={cards.length > 0 ? 'button button-quiet' : 'button'}>
-              ייבוא כרטיסיות
+        <h1 id="exam-title">{exam.title}</h1>
+        <p className="lede">
+          {daysLeftText(exam.daysLeft)}, {formatDay(exam.examDate)}. {exam.dailyMinutes} דקות ביום.
+          {isOwn ? null : ` המבחן של ${ownerName}.`}
+        </p>
+        <div className="actions">
+          {cards.length > 0 ? (
+            <Link to="progress" className="button button-quiet">
+              ההתקדמות
             </Link>
-            <Link to="edit" className="button button-quiet">
-              עריכת המבחן
-            </Link>
-          </div>
-        </header>
+          ) : null}
+          <Link to="import" className={cards.length > 0 ? 'button button-quiet' : 'button'}>
+            ייבוא כרטיסיות
+          </Link>
+          <Link to="edit" className="button button-quiet">
+            עריכת המבחן
+          </Link>
+        </div>
+      </header>
 
-        {cards.length > 0 && exam.daysLeft >= 0 ? (
-          <TodayPractice
-            examId={exam.id}
-            cardCount={cards.length}
-            learnerName={isOwn ? null : ownerName}
-          />
-        ) : null}
+      {typeof notice === 'string' ? (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      ) : null}
 
-        {typeof notice === 'string' ? (
-          <p className="notice" role="status">
-            {notice}
-          </p>
-        ) : null}
+      <div className="exam-layout">
+        <aside className="panel exam-today" aria-label="הספירה לאחור">
+          <CountdownSheet daysLeft={exam.daysLeft} examTitle={exam.title} />
+          {cards.length > 0 && exam.daysLeft >= 0 ? (
+            <TodayPractice
+              examId={exam.id}
+              cardCount={cards.length}
+              learnerName={isOwn ? null : ownerName}
+            />
+          ) : null}
+        </aside>
 
-        <div className="cards-section">
-          <h2>
+        <section className="panel cards-section" aria-labelledby="cards-title">
+          <h2 id="cards-title">
             הכרטיסיות{' '}
             {cards.length > 0 ? (
               <span className="count">({cards.length.toLocaleString('he-IL')})</span>
@@ -122,11 +134,11 @@ export function ExamPage() {
               ))}
             </ol>
           )}
-        </div>
+        </section>
+      </div>
 
-        <DeleteExam exam={exam} />
-      </section>
-    </main>
+      <DeleteExam exam={exam} />
+    </div>
   );
 }
 
@@ -159,8 +171,8 @@ function TodayPractice({
   return (
     <div className="today-practice">
       {learnerName === null ? (
-        <Link to={practicePath(examId)} className="button button-today">
-          {session?.phase === 'examDay' ? 'מבט אחרון לפני המבחן' : 'לתרגול של היום'}
+        <Link to={practicePath(examId)} className="button button-today button-wide">
+          {practiceLabel(session?.phase)}
         </Link>
       ) : null}
       <p className="today-practice-meta" aria-live="polite">

@@ -1,13 +1,11 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Logo } from '../shell/Logo';
 
-/** The wordmark on every page, with page actions (sign-out, switch profile) at the far end. */
+/** The top bar of the screens outside the app shell: the logo, then page actions. */
 export function Masthead({ children }: { children?: ReactNode }) {
   return (
     <header className="masthead">
-      <Link to="/" className="wordmark">
-        מתכנן למבחן
-      </Link>
+      <Logo />
       {children ? <nav className="masthead-nav">{children}</nav> : null}
     </header>
   );
