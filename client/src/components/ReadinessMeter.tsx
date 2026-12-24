@@ -1,6 +1,6 @@
 /**
- * Readiness, 0–100, as a ruler being filled with ink. The number is always written next to
- * it, so the bar only repeats what the text says.
+ * Readiness, 0–100, as a filling bar. The number is always written next to it, so the bar
+ * only repeats what the text says.
  */
 export function ReadinessMeter({
   value,
@@ -17,7 +17,10 @@ export function ReadinessMeter({
           <span className="readiness-percent">%</span>
         </span>
       ) : (
-        <span className="readiness-label">מוכנות {value}%</span>
+        <span className="readiness-label">
+          <span>מוכנות למבחן</span>
+          <span className="readiness-value">{value}%</span>
+        </span>
       )}
       <span className="readiness-track" aria-hidden="true">
         <span className="readiness-fill" style={{ inlineSize: `${value}%` }} />

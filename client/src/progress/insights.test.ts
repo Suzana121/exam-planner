@@ -7,6 +7,7 @@ import {
   readinessText,
   streakText,
   todayStatusText,
+  weekDaysText,
 } from './insights';
 
 const counts = (overrides: Partial<ExamProgress['counts']> = {}): ExamProgress['counts'] => ({
@@ -75,6 +76,14 @@ describe('wording', () => {
     expect(streakText(0, 0)).toBe('עוד אין רצף. כל יום עם תרגול נספר.');
     expect(streakText(1, 4)).toBe('רצף של יום אחד, כולל היום.');
     expect(streakText(5, 0)).toBe('רצף של 5 ימים. תרגול היום ימשיך אותו.');
+  });
+
+  it('counts the days of the week with practice', () => {
+    const week = (answers: number[]) =>
+      answers.map((n, i) => ({ day: `2026-12-${17 + i}`, answers: n }));
+    expect(weekDaysText(week([0, 0, 0, 0, 0, 0, 0]))).toBe('השבוע עוד אין ימי תרגול.');
+    expect(weekDaysText(week([0, 0, 3, 0, 0, 0, 0]))).toBe('השבוע: יום תרגול אחד מתוך 7.');
+    expect(weekDaysText(week([4, 0, 3, 9, 0, 1, 0]))).toBe('השבוע: 4 ימי תרגול מתוך 7.');
   });
 
   it('shows today’s status in words and a mark', () => {

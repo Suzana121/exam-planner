@@ -1,9 +1,9 @@
 import { useEffect, useId, useMemo, useReducer, useState, type Dispatch } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { useOwnExams, useUnsavedGuard } from '../shell/AppShell';
 import type { DocumentAnalysis } from '../api/documents';
 import { saveImport } from '../api/exams';
 import { FormError } from '../components/FormError';
-import { Masthead } from '../components/Masthead';
 import { useFormAction } from '../hooks/useFormAction';
 import { useWarnBeforeUnload } from '../hooks/useWarnBeforeUnload';
 import { addCardsLabel, addedText, counted } from '../lib/format';
@@ -29,6 +29,7 @@ type Destination = 'exam' | 'file';
  */
 export function DocumentReview({ examId, fileName, analysis, onBack }: DocumentReviewProps) {
   const navigate = useNavigate();
+  const { refresh } = useOwnExams();
   const [state, dispatch] = useReducer(draftReducer, analysis.suggestions, initialDraft);
   const found = analysis.suggestions.length;
   // On phones one panel shows at a time; with nothing found, the text is where to start.
@@ -50,9 +51,11 @@ export function DocumentReview({ examId, fileName, analysis, onBack }: DocumentR
   }, []);
 
   useWarnBeforeUnload(unsaved);
+  useUnsavedGuard(unsaved);
 
   const [saveState, save, saving] = useFormAction(async () => {
     const { added, duplicates } = await saveImport(examId, { cards: ready });
+    refresh();
     // Edited cards can end up matching one already in the exam; the server skips those.
     const skipped = counted(duplicates.length, {
       zero: '',
@@ -69,22 +72,19 @@ export function DocumentReview({ examId, fileName, analysis, onBack }: DocumentR
   const ask = (to: Destination) => (unsaved ? setLeaving(to) : leave(to));
 
   return (
-    <main className="page">
-      <Masthead>
-        <Link
-          to={examPath(examId)}
-          className="link"
-          onClick={(event) => {
-            event.preventDefault();
-            ask('exam');
-          }}
-        >
-          חזרה למבחן
-        </Link>
-      </Masthead>
-
-      <section className="document-review" aria-labelledby="review-title">
-        <header className="review-head">
+    <div className="page document-review">
+      <section className="review-section" aria-labelledby="review-title">
+        <header className="page-head">
+          <Link
+            to={examPath(examId)}
+            className="back-link"
+            onClick={(event) => {
+              event.preventDefault();
+              ask('exam');
+            }}
+          >
+            חזרה למבחן
+          </Link>
           <h1 id="review-title">כרטיסיות מהמסמך</h1>
           <p className="review-file">
             <bdi>{fileName}</bdi>
@@ -125,7 +125,7 @@ export function DocumentReview({ examId, fileName, analysis, onBack }: DocumentR
           ) : null}
         </header>
 
-        <div className="review-switch" role="group" aria-label="מה להציג">
+        <div className="segmented review-switch" role="group" aria-label="מה להציג">
           <button
             type="button"
             className="tab"
@@ -145,7 +145,7 @@ export function DocumentReview({ examId, fileName, analysis, onBack }: DocumentR
         </div>
 
         <div className="review-columns" data-view={view}>
-          <section className="review-cards" aria-labelledby="cards-title">
+          <section className="panel review-cards" aria-labelledby="cards-title">
             <div className="review-panel-head">
               <h2 id="cards-title">כרטיסיות</h2>
               {state.cards.length > 1 ? (
@@ -167,7 +167,7 @@ export function DocumentReview({ examId, fileName, analysis, onBack }: DocumentR
             )}
           </section>
 
-          <section className="review-text" aria-labelledby="text-title">
+          <section className="panel review-text" aria-labelledby="text-title">
             <div className="review-panel-head">
               <h2 id="text-title">הטקסט מהמסמך</h2>
             </div>
@@ -197,7 +197,7 @@ export function DocumentReview({ examId, fileName, analysis, onBack }: DocumentR
           <FormError message={saveState.error} />
         </div>
       </form>
-    </main>
+    </div>
   );
 }
 

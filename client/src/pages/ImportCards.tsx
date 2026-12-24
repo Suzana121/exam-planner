@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { useOwnExams } from '../shell/AppShell';
 import { analyzeDocument, type DocumentAnalysis } from '../api/documents';
 import {
   LIMITS,
@@ -9,7 +10,6 @@ import {
   type ImportSource,
 } from '../api/exams';
 import { FormError } from '../components/FormError';
-import { Masthead } from '../components/Masthead';
 import { DocumentReview } from '../documents/DocumentReview';
 import { useFormAction } from '../hooks/useFormAction';
 import { addCardsLabel, addedText, duplicatesText, foundText, rowErrorsText } from '../lib/format';
@@ -68,70 +68,72 @@ export function ImportCards() {
   }
 
   return (
-    <main className="page">
-      <Masthead>
-        <Link to={examPath(examId)} className="link">
+    <div className="page">
+      <header className="page-head">
+        <Link to={examPath(examId)} className="back-link">
           חזרה למבחן
         </Link>
-      </Masthead>
-
-      <section className="import-page" aria-labelledby="import-title">
         <h1 id="import-title">ייבוא כרטיסיות</h1>
-
-        {checked ? (
-          <Preview examId={examId} checked={checked} onBack={() => setChecked(null)} />
-        ) : (
-          <>
-            <p className="lede">
-              כל שורה היא כרטיסייה: מושג, מקף, ואז ההגדרה. אפשר גם להעתיק שתי עמודות מ-Excel, או
-              להעלות סיכום ולמצוא בו מושגים. לפני ההוספה תראו מה נמצא.
-            </p>
-
-            <form action={checkPaste} className="form" aria-labelledby="paste-title">
-              <h2 id="paste-title">הדבקת רשימה</h2>
-              <PasteBox value={text} onChange={setText} />
-              <FormError message={pasteState.error} />
-              <button type="submit" className="button" disabled={checkingPaste || !text.trim()}>
-                {checkingPaste ? 'בודקים…' : 'בדיקת הרשימה'}
-              </button>
-            </form>
-
-            <form action={checkFile} className="form" aria-labelledby="file-title">
-              <h2 id="file-title">או העלאת קובץ</h2>
-              <FileField
-                label="קובץ CSV או Excel"
-                accept=".csv,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                hint={
-                  <>
-                    עמודה ראשונה: מושג. עמודה שנייה: הגדרה. עד 2,000 שורות.{' '}
-                    <a href="/sample-cards.csv" download>
-                      הורדת קובץ לדוגמה
-                    </a>
-                  </>
-                }
-              />
-              <FormError message={fileState.error} />
-              <button type="submit" className="button" disabled={checkingFile}>
-                {checkingFile ? 'בודקים…' : 'בדיקת הקובץ'}
-              </button>
-            </form>
-
-            <form action={readDocument} className="form" aria-labelledby="document-title">
-              <h2 id="document-title">או ממסמך (PDF או Word)</h2>
-              <FileField
-                label="סיכום, מצגת או דף עבודה"
-                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                hint={`נחפש בו מושגים והגדרות, ותוכלו לסמן עוד בעצמכם. עד ${LIMITS.documentMaxMb}MB ו-${LIMITS.documentMaxPages} עמודים. הקובץ לא נשמר.`}
-              />
-              <FormError message={documentState.error} />
-              <button type="submit" className="button" disabled={readingDocument}>
-                {readingDocument ? 'קוראים את המסמך…' : 'חיפוש מושגים במסמך'}
-              </button>
-            </form>
-          </>
+        {checked ? null : (
+          <p className="lede">
+            כל שורה היא כרטיסייה: מושג, מקף, ואז ההגדרה. אפשר גם להעתיק שתי עמודות מ-Excel, או
+            להעלות סיכום ולמצוא בו מושגים. לפני ההוספה תראו מה נמצא.
+          </p>
         )}
-      </section>
-    </main>
+      </header>
+
+      {checked ? (
+        <Preview examId={examId} checked={checked} onBack={() => setChecked(null)} />
+      ) : (
+        <div className="import-grid">
+          <form
+            action={checkPaste}
+            className="panel form import-paste"
+            aria-labelledby="paste-title"
+          >
+            <h2 id="paste-title">הדבקת רשימה</h2>
+            <PasteBox value={text} onChange={setText} />
+            <FormError message={pasteState.error} />
+            <button type="submit" className="button" disabled={checkingPaste || !text.trim()}>
+              {checkingPaste ? 'בודקים…' : 'בדיקת הרשימה'}
+            </button>
+          </form>
+
+          <form action={checkFile} className="panel form" aria-labelledby="file-title">
+            <h2 id="file-title">או העלאת קובץ</h2>
+            <FileField
+              label="קובץ CSV או Excel"
+              accept=".csv,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              hint={
+                <>
+                  עמודה ראשונה: מושג. עמודה שנייה: הגדרה. עד 2,000 שורות.{' '}
+                  <a href="/sample-cards.csv" download>
+                    הורדת קובץ לדוגמה
+                  </a>
+                </>
+              }
+            />
+            <FormError message={fileState.error} />
+            <button type="submit" className="button" disabled={checkingFile}>
+              {checkingFile ? 'בודקים…' : 'בדיקת הקובץ'}
+            </button>
+          </form>
+
+          <form action={readDocument} className="panel form" aria-labelledby="document-title">
+            <h2 id="document-title">או ממסמך (PDF או Word)</h2>
+            <FileField
+              label="סיכום, מצגת או דף עבודה"
+              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              hint={`נחפש בו מושגים והגדרות, ותוכלו לסמן עוד בעצמכם. עד ${LIMITS.documentMaxMb}MB ו-${LIMITS.documentMaxPages} עמודים. הקובץ לא נשמר.`}
+            />
+            <FormError message={documentState.error} />
+            <button type="submit" className="button" disabled={readingDocument}>
+              {readingDocument ? 'קוראים את המסמך…' : 'חיפוש מושגים במסמך'}
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -187,9 +189,11 @@ function Preview({
   onBack: () => void;
 }) {
   const navigate = useNavigate();
+  const { refresh } = useOwnExams();
   const count = preview.cards.length;
   const [state, save, saving] = useFormAction(async () => {
     const { added } = await saveImport(examId, source);
+    refresh();
     navigate(examPath(examId), {
       replace: true,
       state: { notice: addedText(added) },
@@ -197,7 +201,7 @@ function Preview({
   });
 
   return (
-    <div className="preview">
+    <div className="panel preview">
       <p className="lede" role="status">
         {foundText(count)} {duplicatesText(preview.duplicates.length)}
       </p>

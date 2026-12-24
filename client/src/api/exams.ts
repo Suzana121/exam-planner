@@ -1,4 +1,5 @@
 import { apiFetch } from './client';
+import type { DayAnswers } from './study';
 
 /** Mirrors ExamBody in server/src/routes/exams.ts. */
 export interface Exam {
@@ -26,6 +27,8 @@ export interface LearnerSummary {
   /** Days in a row with at least one answer, ending today or yesterday. */
   streak: number;
   answeredToday: number;
+  /** The last seven days, oldest first, today last, across all the learner's exams. */
+  week: DayAnswers[];
 }
 
 /** Mirrors CardBody in server/src/routes/cards.ts. */

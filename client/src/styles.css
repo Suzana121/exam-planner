@@ -1,27 +1,45 @@
 /*
- * Design tokens: see docs/design.md.
- * Notebook vernacular: cool paper, navy ink, the red margin line, a yellow highlighter.
+ * Design tokens: see docs/design.md (approved stage 7.0 design).
+ * A clear study desk: a calm blue-grey page, white panels, navy ink, and one bold object,
+ * the tear-off calendar sheet. Highlighter yellow marks the one thing to do now; red is only
+ * the sheet's binding and errors.
  */
 :root {
-  --paper: #f6f8fc;
-  --ink: #1b2a4a;
-  --ink-soft: #4a5875;
-  --rule: #c9d6ea;
-  --margin-red: #e0465a;
+  --page: #f3f5fa;
+  --surface: #fff;
+  --line: #e3e8f0;
+  --track: #e9edf5;
+  /* Form fields need a 3:1 edge against white; the panel line is too faint for that. */
+  --field-edge: #8792a8;
+  --ink: #16213e;
+  --ink-soft: #3b4560;
+  --muted: #5a6478;
+  --sidebar-text: #c9d3ea;
+  --sidebar-heading: #9fb0d6;
+  --sidebar-line: #2e3a5e;
+  --blue: #2747d6;
+  --blue-tint: #eef2ff;
+  --blue-on-tint: #1f3aa8;
   --highlighter: #f5e663;
+  --highlighter-hover: #ecd94a;
+  --binding-red: #e0465a;
+  --error: #a3182d;
+  --error-tint: #fdecee;
   --ok: #2e8a5f;
+  --ok-tint: #e6f4ec;
+  --ok-on-tint: #1e6b47;
 
-  --font-display: 'Secular One', 'Assistant', system-ui, sans-serif;
-  --font-body: 'Assistant', system-ui, sans-serif;
+  --font-body: 'Rubik Variable', 'Rubik', system-ui, sans-serif;
+  /* Only for the countdown number and the logo. */
+  --font-display: 'Secular One', 'Rubik Variable', system-ui, sans-serif;
 
-  /* Modular scale, ratio 1.25, base 18px. */
-  --step-0: 1.125rem;
-  --step-1: 1.406rem;
-  --step-3: 2.197rem;
-  --step-6: clamp(6rem, 22vw, 9.5rem);
+  --radius-hero: 20px;
+  --radius-panel: 16px;
+  --radius-button: 12px;
+  --radius-sheet: 14px;
 
-  --line: 1.75rem; /* one notebook line; vertical rhythm unit */
-  --radius-sheet: 6px;
+  --sidebar-width: 264px;
+  --tabbar-height: 4.25rem;
 
   color-scheme: light;
 }
@@ -45,28 +63,41 @@ a {
 body {
   margin: 0;
   min-height: 100dvh;
-  background-color: var(--paper);
-  /* Faint ruled lines, like a notebook page. */
-  background-image: linear-gradient(to bottom, transparent calc(var(--line) - 1px), var(--rule) 0);
-  background-size: 100% var(--line);
+  background: var(--page);
   color: var(--ink);
   font-family: var(--font-body);
-  font-size: var(--step-0);
-  line-height: var(--line);
+  font-size: 1rem;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 :focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: 3px;
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
 }
 
 h1,
-h2 {
+h2,
+h3 {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 700;
+  line-height: 1.25;
   text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(1.625rem, 1.2rem + 1.4vw, 2.125rem);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.375rem);
+}
+
+h3 {
+  font-size: 1.1875rem;
 }
 
 p {
@@ -75,154 +106,616 @@ p {
   text-wrap: pretty;
 }
 
-.page {
-  /* The red margin line sits on the start (right) side in RTL. */
-  border-inline-start: 2px solid var(--margin-red);
-  margin-inline-start: clamp(1rem, 5vw, 4rem);
-  padding-inline: clamp(1.25rem, 4vw, 3rem);
-  max-width: 68rem;
-  min-height: 100dvh;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-}
-
-.masthead {
-  padding-block: calc(var(--line) * 1.5) var(--line);
-}
-
-.masthead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1.5rem;
-}
-
-.wordmark {
-  font-family: var(--font-display);
-  font-size: var(--step-1);
-  color: inherit;
-  text-decoration: none;
-}
-
-.masthead-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
-}
-
-.hero {
-  display: grid;
-  gap: calc(var(--line) * 2);
-  align-content: center;
-  padding-block: calc(var(--line) * 2);
-}
-
-@media (min-width: 52rem) {
-  .hero {
-    grid-template-columns: 1.2fr 1fr;
-    align-items: center;
-  }
-}
-
-.hero-copy {
-  display: grid;
-  gap: var(--line);
-}
-
-.hero-copy h1 {
-  font-size: var(--step-3);
-  line-height: calc(var(--line) * 1.75);
-}
-
-.hero-copy p {
-  color: var(--ink-soft);
-}
-
-/* Tear-off calendar sheet */
-.sheet {
-  margin: 0;
-  justify-self: center;
-  width: min(100%, 20rem);
-  background: #fff;
-  border: 2px solid var(--ink);
-  border-radius: var(--radius-sheet);
-  box-shadow: 6px 6px 0 var(--ink);
-  transform: rotate(-1.5deg);
-}
-
-.sheet-binding {
-  height: 2.25rem;
-  background: var(--margin-red);
-  border-bottom: 2px solid var(--ink);
-  border-radius: calc(var(--radius-sheet) - 2px) calc(var(--radius-sheet) - 2px) 0 0;
-  /* Perforation along the tear line. */
-  background-image: radial-gradient(circle at center, var(--paper) 4px, transparent 5px);
-  background-size: 1.5rem 100%;
-  background-position: center;
-}
-
-.sheet-body {
-  display: grid;
-  justify-items: center;
-  padding: var(--line) 1rem calc(var(--line) / 2);
-}
-
-.sheet-number {
-  font-family: var(--font-display);
-  font-size: var(--step-6);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.sheet-unit {
-  font-size: var(--step-1);
-  font-weight: 700;
-}
-
-.sheet-today {
-  padding: 0 1rem var(--line);
-  text-align: center;
-}
-
-.sheet-today mark {
-  padding-inline: 0.25em;
-}
-
-.footer {
-  padding-block: var(--line);
-}
-
-.status {
-  font-size: 1rem;
-  color: var(--ink-soft);
-}
-
-.status::before {
-  content: '';
-  display: inline-block;
-  width: 0.6em;
-  height: 0.6em;
-  margin-inline-end: 0.5em;
-  border-radius: 50%;
-  background: var(--rule);
-}
-
-.status[data-status='up']::before {
-  background: var(--ok);
-}
-
-.status[data-status='db-down']::before,
-.status[data-status='offline']::before {
-  background: var(--margin-red);
-}
-
-/* ---- Stage 2: forms, profiles, family ---- */
-
 a {
   color: inherit;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: var(--blue);
+}
+
+mark {
+  background: linear-gradient(
+    transparent 30%,
+    var(--highlighter) 30%,
+    var(--highlighter) 92%,
+    transparent 92%
+  );
+  color: inherit;
+  padding-inline: 0.2em;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  z-index: 20;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-button);
+  background: var(--highlighter);
+  color: var(--ink);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus-visible {
+  transform: none;
+}
+
+/* ---- App shell: sidebar on desktop, bottom tab bar on phones ---- */
+
+.shell {
+  --shell-start: 0px;
+  --shell-bottom: var(--tabbar-height);
+  min-height: 100dvh;
+}
+
+.shell[data-focus] {
+  --shell-bottom: 0px;
+}
+
+.shell-main {
+  min-width: 0;
+  padding: 1.5rem 1.25rem calc(var(--shell-bottom) + 2rem);
+}
+
+.shell-main:focus {
+  outline: none;
+}
+
+.sidebar {
+  display: none;
+}
+
+@media (min-width: 52rem) {
+  .shell {
+    --shell-start: var(--sidebar-width);
+    --shell-bottom: 0px;
+    display: grid;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  }
+
+  .shell-main {
+    padding: 2.5rem 3rem 3.5rem;
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1.75rem;
+    height: 100dvh;
+    padding: 1.75rem 1.25rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--ink);
+    color: #fff;
+  }
+
+  .tabbar {
+    display: none;
+  }
+}
+
+/* The wordmark beside a mini tear-off sheet. */
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.logo:hover {
+  color: inherit;
+}
+
+.logo-sheet {
+  display: flex;
+  flex-direction: column;
+  width: 2.5rem;
+  height: 2.75rem;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #fff;
+  /* On the light page the white sheet needs an edge; on the sidebar it stands out alone. */
+  box-shadow: inset 0 0 0 2px var(--ink);
+  transform: rotate(-2deg);
+}
+
+.logo-binding {
+  height: 0.75rem;
+  background: var(--binding-red);
+}
+
+.logo-number {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.logo-word {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  line-height: 1.2;
+}
+
+.sidebar .logo-sheet {
+  box-shadow: none;
+}
+
+.sidebar ul {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  min-height: 2.875rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 10px;
+  color: var(--sidebar-text);
+  font-size: 1rem;
+  text-decoration: none;
+  transition: background-color 120ms ease-out;
+}
+
+.sidebar-link:hover {
+  color: #fff;
+  background: rgb(255 255 255 / 0.06);
+}
+
+/* Where you are: the highlighter pill. */
+.sidebar-link[aria-current='page'] {
+  background: var(--highlighter);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.sidebar-exams {
+  display: grid;
+  gap: 0.5rem;
+  padding-block-start: 1.25rem;
+  border-top: 1px solid var(--sidebar-line);
+}
+
+.sidebar-heading {
+  color: var(--sidebar-heading);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.sidebar-exam {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  align-items: center;
+  padding: 0.375rem 0.5rem;
+  margin-inline: -0.5rem;
+  border-radius: 8px;
+  color: var(--sidebar-text);
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+
+.sidebar-exam:hover,
+.sidebar-exam[aria-current='page'] {
+  color: #fff;
+  background: rgb(255 255 255 / 0.06);
+}
+
+.sidebar-exam[aria-current='page'] .sidebar-exam-title {
+  font-weight: 600;
+}
+
+.sidebar-exam-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-exam-days {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar-add {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--highlighter);
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+
+.sidebar-add:hover {
+  color: #fff;
+}
+
+.sidebar-account {
+  display: grid;
+  gap: 0.5rem;
+  margin-block-start: auto;
+  color: var(--sidebar-text);
+  font-size: 0.875rem;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--sidebar-line);
+  color: #fff;
+  font-weight: 600;
+}
+
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+}
+
+.sidebar .account-actions .link {
+  font-weight: 400;
+}
+
+.sidebar .link:hover {
+  color: #fff;
+}
+
+/* Phones: a white bar at the bottom, icon above label. */
+.tabbar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 10;
+  padding: 0.375rem 0.5rem calc(0.375rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.tabbar ul {
+  display: flex;
+  justify-content: space-around;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tabbar li {
+  flex: 1;
+}
+
+.tabbar-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.75rem;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tabbar-item:hover {
+  color: var(--ink);
+}
+
+.tabbar-item[aria-current='page'] {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* The active tab carries a short highlighter stroke under its icon. */
+.tabbar-item[aria-current='page'] .icon {
+  background: linear-gradient(var(--highlighter), var(--highlighter)) center bottom / 100% 6px
+    no-repeat;
+}
+
+.icon {
+  flex: none;
+}
+
+.account-menu {
+  position: fixed;
+  inset: auto 0.75rem calc(var(--tabbar-height) + 0.75rem) auto;
+  width: min(100% - 1.5rem, 20rem);
+  margin: 0;
+  padding: 1rem;
+  /* It floats over content without a soft shadow, so its edge has to carry it. */
+  border: 1px solid var(--field-edge);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.account-menu .who {
+  font-weight: 600;
+}
+
+.account-menu .avatar {
+  background: var(--ink);
+}
+
+.account-menu .account-actions {
+  display: grid;
+  margin-block-start: 0.5rem;
+}
+
+/* Opening answers a tap, so it may move: a short rise into place. */
+.account-menu:popover-open {
+  transition:
+    opacity 140ms ease-out,
+    transform 140ms ease-out;
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+/* ---- Pages ---- */
+
+.page {
+  display: grid;
+  gap: 1.75rem;
+  align-content: start;
+  max-width: 70rem;
+}
+
+.page-head {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.page-head .actions {
+  margin-block-start: 0.5rem;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-block: -0.5rem -0.25rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  color: var(--blue);
+  text-decoration: underline;
+}
+
+.lede {
+  color: var(--ink-soft);
+  font-size: 1.0625rem;
+}
+
+.panel {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+@media (min-width: 40rem) {
+  .panel {
+    padding: 1.5rem;
+  }
+}
+
+.panel-note {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.empty,
+.empty-state .lede {
+  color: var(--ink-soft);
+}
+
+.empty-state {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+
+.notice {
+  justify-self: start;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-button);
+  background: var(--ok-tint);
+  color: var(--ok-on-tint);
+  font-weight: 600;
+}
+
+.count {
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.375rem 0.875rem;
+  border-radius: 999px;
+  background: var(--blue-tint);
+  color: var(--blue-on-tint);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.chip[data-tone='ok'] {
+  background: var(--ok-tint);
+  color: var(--ok-on-tint);
+}
+
+/* ---- Buttons and links ---- */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding-inline: 1.375rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-button);
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform 120ms ease-out,
+    box-shadow 120ms ease-out,
+    background-color 120ms ease-out;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--ink-soft);
+  border-color: var(--ink-soft);
+  color: #fff;
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.button-quiet {
+  border-width: 1px;
+  border-color: var(--field-edge);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.button-quiet:hover:not(:disabled) {
+  background: var(--page);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.button-danger {
+  background: var(--error);
+  border-color: var(--error);
+}
+
+.button-danger:hover:not(:disabled) {
+  background: #861426;
+  border-color: #861426;
+}
+
+/* The call to practise: highlighter, ink border, a hard offset shadow it presses into. */
+.button-today {
+  background: var(--highlighter);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.button-today:hover:not(:disabled) {
+  background: var(--highlighter-hover);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.button-today:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
+.button-large {
+  min-height: 3.5rem;
+  padding-inline: 1.625rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.button-small {
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  font-size: 0.9375rem;
+}
+
+.button-wide {
+  width: 100%;
 }
 
 /* A plain-text action: links and the sign-out button look the same. */
@@ -235,7 +728,7 @@ a {
   background: none;
   color: inherit;
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.25em;
@@ -243,99 +736,29 @@ a {
 }
 
 .link:hover {
+  color: var(--blue);
   text-decoration-thickness: 2px;
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 3.5rem;
-  padding-inline: 1.75rem;
-  border: 2px solid var(--ink);
-  border-radius: var(--radius-sheet);
-  background: var(--ink);
-  color: var(--paper);
-  font: inherit;
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition:
-    transform 120ms ease-out,
-    background-color 120ms ease-out;
-}
-
-.button:hover:not(:disabled) {
-  background: var(--ink-soft);
-  border-color: var(--ink-soft);
-}
-
-.button-quiet:hover:not(:disabled) {
-  background: var(--paper);
-  border-color: var(--ink);
-}
-
-.button-danger:hover:not(:disabled) {
-  background: #c73a4d;
-  border-color: #c73a4d;
-}
-
-.button:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.button:disabled {
+.link:disabled {
   cursor: progress;
-  opacity: 0.7;
+  opacity: 0.6;
 }
 
-.button-quiet {
-  background: #fff;
-  color: var(--ink);
+.link-danger {
+  color: var(--error);
 }
 
-.button-danger {
-  background: var(--margin-red);
-  border-color: var(--margin-red);
-  color: #fff;
+.link-quiet {
+  color: var(--muted);
+  font-weight: 400;
 }
 
-/* Forms are written straight on the ruled page, not boxed in cards. */
-.form-page,
-.picker,
-.home {
-  display: grid;
-  gap: var(--line);
-  align-content: start;
-  max-width: 30rem;
-  padding-block: var(--line) calc(var(--line) * 3);
-}
-
-.form-page h1,
-.picker h1,
-.home h1 {
-  font-size: var(--step-3);
-  line-height: calc(var(--line) * 1.75);
-}
-
-.form h2 {
-  font-size: var(--step-1);
-}
-
-.lede {
-  color: var(--ink-soft);
-}
+/* ---- Forms ---- */
 
 .form {
   display: grid;
-  gap: var(--line);
+  gap: 1.25rem;
 }
 
 .form > .button {
@@ -345,184 +768,101 @@ a {
 
 .field {
   display: grid;
-  gap: 0.25rem;
+  gap: 0.375rem;
 }
 
 .field label {
-  font-weight: 700;
+  font-weight: 600;
 }
 
-/* Text sits on an ink line, like writing in the notebook. */
-.field input {
-  min-height: 3.5rem;
-  padding: 0.5rem 0.75rem;
-  border: 0;
-  border-bottom: 2px solid var(--ink);
-  border-radius: 0;
-  background: rgb(255 255 255 / 0.85);
+.field input,
+.field textarea {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--field-edge);
+  border-radius: var(--radius-button);
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: max(1rem, var(--step-0));
+  /* At least 16px, so phones do not zoom in on focus. */
+  font-size: 1rem;
 }
 
-.field input:focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
+.field input:hover,
+.field textarea:hover {
+  border-color: var(--ink-soft);
+}
+
+.field input:focus-visible,
+.field textarea:focus-visible {
+  border-color: var(--blue);
+  outline: 3px solid var(--blue);
+  outline-offset: 0;
 }
 
 .field input[dir='ltr'] {
   text-align: left;
 }
 
+.field input[type='date'] {
+  max-width: 16rem;
+}
+
+.field textarea {
+  min-height: 12rem;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.field textarea::placeholder,
+.field input::placeholder {
+  color: var(--muted);
+}
+
 .field-hint {
-  font-size: 1rem;
-  color: var(--ink-soft);
+  color: var(--muted);
+  font-size: 0.9375rem;
 }
 
 .field .pin-input {
   max-width: 11rem;
-  font-family: var(--font-display);
-  font-size: var(--step-3);
+  font-family: var(--font-body);
+  font-size: 1.75rem;
+  font-weight: 600;
   letter-spacing: 0.5em;
   font-variant-numeric: tabular-nums;
 }
 
+.field .file-input {
+  padding: 0.5rem;
+  border-style: dashed;
+}
+
+.file-input::file-selector-button {
+  min-height: 2.5rem;
+  margin-inline-end: 0.875rem;
+  padding-inline: 1rem;
+  border: 1px solid var(--field-edge);
+  border-radius: 9px;
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .form-error {
-  color: var(--margin-red);
-  font-weight: 700;
+  justify-self: start;
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--radius-button);
+  background: var(--error-tint);
+  color: var(--error);
+  font-weight: 600;
 }
 
 .form-error:empty {
   display: contents;
-}
-
-.form-switch {
-  color: var(--ink-soft);
-}
-
-.form-switch a {
-  color: var(--ink);
-  font-weight: 700;
-}
-
-/* "Who's studying?": each profile is the name label on a notebook cover. */
-.profile-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
-  gap: 1rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.picker {
-  max-width: 44rem;
-}
-
-.profile-tag {
-  display: grid;
-  justify-items: center;
-  gap: 0.25rem;
-  width: 100%;
-  min-height: 10rem;
-  padding: 1rem 0.75rem;
-  border: 2px solid var(--ink);
-  border-radius: 10px;
-  /* The double rule of a printed label. */
-  box-shadow:
-    inset 0 0 0 4px #fff,
-    inset 0 0 0 6px var(--rule);
-  background: #fff;
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: transform 120ms ease-out;
-}
-
-.profile-tag:hover {
-  box-shadow:
-    inset 0 0 0 4px #fff,
-    inset 0 0 0 6px var(--highlighter);
-}
-
-.profile-tag:active {
-  transform: scale(0.97);
-}
-
-.profile-tag[aria-current='true'] {
-  border-color: var(--ok);
-}
-
-.profile-initial {
-  font-family: var(--font-display);
-  font-size: var(--step-3);
-  line-height: 1.4;
-}
-
-.profile-name {
-  font-size: var(--step-1);
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-.profile-note {
-  font-size: 1rem;
-  color: var(--ok);
-}
-
-.dialog {
-  overscroll-behavior: contain;
-  width: min(100% - 2rem, 26rem);
-  padding: calc(var(--line) * 1.5);
-  border: 2px solid var(--ink);
-  border-radius: var(--radius-sheet);
-  background: var(--paper);
-  color: var(--ink);
-}
-
-.dialog::backdrop {
-  background: rgb(27 42 74 / 0.45);
-}
-
-/* Opening answers a tap on a profile, so it may move: a short rise into place. */
-.dialog[open] {
-  transition:
-    opacity 160ms ease-out,
-    transform 160ms ease-out;
-
-  @starting-style {
-    opacity: 0;
-    transform: translateY(0.5rem) scale(0.98);
-  }
-}
-
-.dialog h2 {
-  font-size: var(--step-3);
-  line-height: calc(var(--line) * 1.75);
-}
-
-/* Each child sits on its own notebook line. */
-.child-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--rule);
-}
-
-.child-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding-block: 0.75rem;
-  border-bottom: 1px solid var(--rule);
-}
-
-.child-name {
-  font-size: var(--step-1);
-  font-weight: 700;
 }
 
 /* "Are you sure?" in place of the row's actions. */
@@ -530,190 +870,6 @@ a {
   display: grid;
   gap: 0.75rem;
   flex-basis: 100%;
-}
-
-.empty {
-  color: var(--ink-soft);
-}
-
-/* ---- Stage 3: exams, cards, import ---- */
-
-.exams,
-.exam-page,
-.import-page {
-  display: grid;
-  gap: var(--line);
-  align-content: start;
-  max-width: 44rem;
-  padding-block: var(--line) calc(var(--line) * 3);
-}
-
-.exams h1,
-.exam-page h1,
-.import-page h1 {
-  font-size: var(--step-3);
-  line-height: calc(var(--line) * 1.75);
-}
-
-.exam-page h2,
-.import-page h2 {
-  font-size: var(--step-1);
-}
-
-.exams-head {
-  display: grid;
-  gap: calc(var(--line) / 2);
-}
-
-/* Notebook tab dividers: whose exams are open. */
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.tab {
-  display: inline-flex;
-  align-items: center;
-  min-height: 3.5rem;
-  padding-inline: 1.25rem;
-  border: 2px solid var(--ink);
-  border-radius: 10px 10px 0 0;
-  border-bottom-width: 4px;
-  border-bottom-color: var(--rule);
-  background: #fff;
-  font-weight: 700;
-  text-decoration: none;
-  touch-action: manipulation;
-  transition: transform 120ms ease-out;
-}
-
-.tab:active {
-  transform: scale(0.97);
-}
-
-.tab:hover {
-  border-bottom-color: var(--ink-soft);
-}
-
-.tab[aria-current='page'] {
-  border-bottom-color: var(--margin-red);
-}
-
-.empty-state {
-  display: grid;
-  gap: var(--line);
-  justify-items: start;
-}
-
-.exam-list {
-  /* Shared by the row and the practice button that lines up with the row's text. */
-  --stub-width: 4.5rem;
-  --row-gap: 1.25rem;
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--rule);
-}
-
-/* Each exam sits on its notebook line, with its own little countdown sheet. */
-.exam-row {
-  display: flex;
-  align-items: center;
-  gap: var(--row-gap);
-  min-height: 6rem;
-  padding-block: 0.75rem;
-  border-bottom: 1px solid var(--rule);
-  text-decoration: none;
-  touch-action: manipulation;
-}
-
-.exam-row:hover .exam-row-title {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.2em;
-}
-
-.exam-row:active .stub {
-  transform: scale(0.97);
-}
-
-.exam-row-text {
-  display: grid;
-  min-width: 0;
-}
-
-.exam-row-title {
-  font-family: var(--font-display);
-  font-size: var(--step-1);
-  line-height: calc(var(--line) * 1.25);
-  overflow-wrap: anywhere;
-}
-
-.exam-row-meta {
-  color: var(--ink-soft);
-  font-size: 1rem;
-  font-variant-numeric: tabular-nums;
-}
-
-mark {
-  background: linear-gradient(
-    transparent 35%,
-    var(--highlighter) 35%,
-    var(--highlighter) 90%,
-    transparent 90%
-  );
-  color: inherit;
-  padding-inline: 0.2em;
-}
-
-.exams-add {
-  justify-self: start;
-}
-
-/* The countdown sheet's little sibling. */
-.stub {
-  flex: none;
-  display: grid;
-  justify-items: center;
-  width: var(--stub-width, 4.5rem);
-  padding-block-end: 0.35rem;
-  border: 2px solid var(--ink);
-  border-radius: var(--radius-sheet);
-  background: #fff;
-  line-height: 1;
-  transform: rotate(-1.5deg);
-  transition: transform 120ms ease-out;
-}
-
-.stub-binding {
-  justify-self: stretch;
-  height: 0.75rem;
-  margin-block-end: 0.4rem;
-  background: var(--margin-red);
-  border-bottom: 2px solid var(--ink);
-  border-radius: calc(var(--radius-sheet) - 2px) calc(var(--radius-sheet) - 2px) 0 0;
-}
-
-.stub-number {
-  font-family: var(--font-display);
-  font-size: var(--step-3);
-  font-variant-numeric: tabular-nums;
-}
-
-.stub-unit {
-  font-size: 0.875rem;
-  font-weight: 700;
-}
-
-.stub[data-today='true'] {
-  background: var(--highlighter);
-}
-
-.stub[data-today='true'] .stub-number {
-  font-size: var(--step-1);
-  padding-block: 0.5rem;
 }
 
 /* Choosing minutes per day: big round buttons, easy for small fingers. */
@@ -728,7 +884,7 @@ mark {
 .choice-group legend {
   padding: 0;
   margin-block-end: 0.5rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .choices {
@@ -752,12 +908,12 @@ mark {
 .choice span {
   display: grid;
   place-items: center;
-  width: 3.5rem;
-  height: 3.5rem;
-  border: 2px solid var(--ink);
+  width: 3.25rem;
+  height: 3.25rem;
+  border: 1px solid var(--field-edge);
   border-radius: 50%;
-  background: #fff;
-  font-weight: 700;
+  background: var(--surface);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   transition:
     transform 120ms ease-out,
@@ -765,70 +921,836 @@ mark {
     color 120ms ease-out;
 }
 
+.choice input:hover + span {
+  border-color: var(--ink);
+}
+
 .choice input:active + span {
   transform: scale(0.94);
 }
 
 .choice input:checked + span {
+  border-color: var(--ink);
   background: var(--ink);
-  color: var(--paper);
+  color: #fff;
 }
 
 .choice input:focus-visible + span {
-  outline: 3px solid var(--ink);
-  outline-offset: 3px;
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
 }
 
-.field input[type='date'] {
-  max-width: 16rem;
-}
+/* ---- Screens outside the shell: the landing page, sign-in, who is studying ---- */
 
-.exam-head {
+.guest {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr auto;
+  gap: 1.5rem;
+  min-height: 100dvh;
+  max-width: 70rem;
+  margin-inline: auto;
+  padding: 1.25rem 1.25rem 2rem;
+}
+
+@media (min-width: 52rem) {
+  .guest {
+    padding: 1.75rem 3rem 2.5rem;
+  }
+}
+
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: calc(var(--line) / 2) 1.25rem;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
 }
 
-.exam-head .stub {
-  width: 5.5rem;
+.masthead-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
 }
 
-.exam-head h1 {
-  overflow-wrap: anywhere;
+.landing {
+  display: grid;
+  gap: 3rem;
+  align-content: center;
+  padding-block: 1.5rem;
 }
 
-/* Phones: the details and actions take the full width under the sheet and the title. */
-.exam-head > :not(.stub, h1) {
-  grid-column: 1 / -1;
+@media (min-width: 52rem) {
+  .landing {
+    grid-template-columns: 1.3fr 1fr;
+    align-items: center;
+  }
+}
+
+.landing-copy {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.landing-copy h1 {
+  font-size: clamp(2rem, 1.4rem + 2.4vw, 3rem);
+  line-height: 1.15;
+}
+
+.landing-copy p {
+  color: var(--ink-soft);
+  font-size: 1.125rem;
+}
+
+.landing .sheet {
+  justify-self: center;
+}
+
+.footer {
+  padding-block-start: 1rem;
+}
+
+.status {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.status::before {
+  content: '';
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-inline-end: 0.5em;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.status[data-status='up']::before {
+  background: var(--ok);
+}
+
+.status[data-status='db-down']::before,
+.status[data-status='offline']::before {
+  background: var(--error);
+}
+
+.auth-panel {
+  align-self: start;
+  justify-self: center;
+  width: min(100%, 28rem);
+  gap: 1.25rem;
+  margin-block-start: clamp(0rem, 4vh, 3rem);
 }
 
 @media (min-width: 40rem) {
-  .exam-head > :not(.stub, h1) {
-    grid-column: 2;
-  }
-
-  .exam-head .stub {
-    grid-row: span 3;
-    align-self: start;
+  .auth-panel {
+    padding: 2rem;
   }
 }
 
-.notice {
-  color: var(--ok);
+.auth-panel .form > .button {
+  justify-self: stretch;
+}
+
+.form-switch {
+  color: var(--ink-soft);
+}
+
+.form-switch a {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* "Who's studying?": one tile per profile. */
+.picker {
+  align-self: start;
+  justify-self: center;
+  width: min(100%, 44rem);
+  gap: 1.5rem;
+}
+
+.profile-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-tag {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.375rem;
+  width: 100%;
+  min-height: 10rem;
+  padding: 1rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform 120ms ease-out,
+    border-color 120ms ease-out;
+}
+
+.profile-tag:hover {
+  border-color: var(--ink);
+}
+
+.profile-tag:active {
+  transform: scale(0.97);
+}
+
+.profile-tag[aria-current='true'] {
+  border: 2px solid var(--ink);
+}
+
+.profile-initial {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: var(--blue-tint);
+  color: var(--blue-on-tint);
+  font-size: 1.5rem;
   font-weight: 700;
 }
 
-.cards-section {
-  display: grid;
-  gap: var(--line);
+.profile-name {
+  font-size: 1.125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.count {
+.profile-note {
+  color: var(--ok-on-tint);
+  font-size: 0.875rem;
+}
+
+.dialog {
+  overscroll-behavior: contain;
+  width: min(100% - 2rem, 26rem);
+  padding: 1.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-hero);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.dialog::backdrop {
+  background: rgb(22 33 62 / 0.5);
+}
+
+/* Opening answers a tap on a profile, so it may move: a short rise into place. */
+.dialog[open] {
+  transition:
+    opacity 160ms ease-out,
+    transform 160ms ease-out;
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.98);
+  }
+}
+
+.dialog h2 {
+  font-size: 1.5rem;
+}
+
+/* ---- The tear-off calendar sheet: the one bold element ---- */
+
+.sheet {
+  flex: none;
+  margin: 0;
+  width: 12.5rem;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sheet);
+  background: #fff;
+  box-shadow: 6px 6px 0 var(--ink);
+  transform: rotate(-2deg);
+}
+
+.sheet-binding {
+  height: 2.75rem;
+  border-bottom: 2px solid var(--ink);
+  background-color: var(--binding-red);
+  /* The holes it hangs by. */
+  background-image: radial-gradient(circle at center, #fff 4px, transparent 4.5px);
+  background-size: 2rem 100%;
+  background-position: center;
+}
+
+.sheet-body {
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+  padding: 1.25rem 1rem 1.5rem;
+  text-align: center;
+}
+
+.sheet-number {
+  font-family: var(--font-display);
+  font-size: 6.5rem;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
-  font-family: var(--font-body);
-  font-size: var(--step-0);
+}
+
+.sheet-number[data-word='true'] {
+  font-size: 3rem;
+  padding-block: 1.25rem;
+}
+
+.sheet-unit {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.sheet-today {
+  padding: 0 1rem 1.25rem;
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+/* ---- Home ---- */
+
+.home-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.home-date {
+  margin-block-end: 0.375rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.home-week {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.home-section {
+  display: grid;
+  gap: 1rem;
+}
+
+/* The panel that says what to do now. */
+.hero-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2.25rem;
+  padding: 2rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-hero);
+  background: var(--surface);
+}
+
+.hero-copy {
+  flex: 1 1 22rem;
+  display: grid;
+  gap: 1.125rem;
+  justify-items: start;
+  min-width: 0;
+}
+
+.hero-copy h2 {
+  font-size: clamp(1.375rem, 1.1rem + 0.9vw, 1.625rem);
+}
+
+.hero-copy .lede {
+  max-width: 35rem;
+  line-height: 1.6;
+}
+
+/* Phones: a small sheet beside today's plan; chips and the main action full width below. */
+@media (max-width: 40rem) {
+  .home .hero-panel {
+    display: grid;
+    grid-template-columns: 5.75rem minmax(0, 1fr);
+    gap: 0.75rem 1rem;
+    padding: 1.25rem;
+  }
+
+  .home .hero-copy {
+    display: contents;
+  }
+
+  .home .hero-copy > * {
+    grid-column: 1 / -1;
+  }
+
+  .home .hero-panel:has(> .sheet) .hero-copy > :is(h2, p) {
+    grid-column: 2;
+  }
+
+  .home .hero-panel > .sheet {
+    grid-row: span 2;
+    align-self: start;
+    width: 5.75rem;
+    border-radius: 10px;
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+
+  .home .hero-panel .sheet-binding {
+    height: 1.375rem;
+    background-size: 1.25rem 100%;
+    background-image: radial-gradient(circle at center, #fff 2.5px, transparent 3px);
+  }
+
+  .home .hero-panel .sheet-body {
+    gap: 0.125rem;
+    padding: 0.5rem 0.25rem 0.625rem;
+  }
+
+  .home .hero-panel .sheet-number {
+    font-size: 2.75rem;
+  }
+
+  .home .hero-panel .sheet-number[data-word='true'] {
+    font-size: 1.375rem;
+    padding-block: 0.75rem;
+  }
+
+  .home .hero-panel .sheet-unit {
+    font-size: 0.75rem;
+  }
+
+  .home .hero-panel .sheet-title {
+    display: none;
+  }
+
+  .home .hero-copy h2 {
+    font-size: 1.25rem;
+  }
+
+  .home .hero-copy .lede {
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  .home .hero-copy .actions > .button {
+    flex: 1 1 100%;
+  }
+}
+
+/* Exam cards, then the week beside them where there is room. */
+.card-grid {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 72rem) {
+  .card-grid {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+}
+
+.exam-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16.25rem, 1fr));
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.exam-card {
+  position: relative;
+  display: grid;
+  gap: 0.875rem;
+  align-content: start;
+  height: 100%;
+  padding: 1.375rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  transition: border-color 120ms ease-out;
+}
+
+.exam-card:hover {
+  border-color: var(--field-edge);
+}
+
+.exam-card[data-past] {
+  background: transparent;
+}
+
+.exam-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.exam-card-title {
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+/* The title's link covers the card, so the whole card opens the exam. */
+.exam-card-title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.exam-card-title:focus-visible {
+  outline: none;
+}
+
+.exam-card:has(.exam-card-title:focus-visible) {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.exam-card-date {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.exam-card-meta,
+.exam-card-today {
   color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.exam-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+/* Above the card's link, so it can be pressed on its own. */
+.exam-practice {
+  position: relative;
+  z-index: 1;
+}
+
+.add-tile {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  min-height: 7rem;
+  padding: 1.375rem;
+  border: 1.5px dashed var(--field-edge);
+  border-radius: var(--radius-panel);
+  color: var(--ink-soft);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.add-tile:hover {
+  border-color: var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* Readiness: a blue bar on a pale track. The number is always written beside it. */
+.readiness {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.readiness-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.readiness-value {
+  color: var(--ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.readiness-track {
+  position: relative;
+  block-size: 0.625rem;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.readiness-fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: inherit;
+  background: var(--blue);
+}
+
+.readiness[data-size='large'] .readiness-track {
+  block-size: 1rem;
+}
+
+.readiness-number {
+  font-size: 3.5rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.readiness-percent {
+  font-size: 1.5rem;
+  margin-inline-start: 0.1em;
+}
+
+/* Seven days of answers: blue columns on one baseline, today in highlighter. */
+.week-panel {
+  gap: 0.875rem;
+}
+
+.activity {
+  margin: 0;
+}
+
+.activity-bars {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.5rem;
+  max-width: 28rem;
+}
+
+.activity-day {
+  display: grid;
+  grid-template-rows: 1.25rem 6rem auto;
+  justify-items: center;
+}
+
+.activity-value {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-column {
+  display: flex;
+  align-items: flex-end;
+  inline-size: 100%;
+}
+
+.activity-bar {
+  inline-size: 100%;
+  min-block-size: 4px;
+  border-radius: 6px;
+  background: var(--blue);
+}
+
+.activity-bar[data-empty='true'] {
+  background: var(--track);
+}
+
+.activity-day[data-today='true'] .activity-bar {
+  background: var(--highlighter);
+  /* Highlighter alone is too pale against white to read as a bar. */
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.activity-label {
+  padding-block-start: 0.375rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.activity-day[data-today='true'] .activity-label {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Whose exams are open. */
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-self: start;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--radius-button);
+  background: var(--track);
+}
+
+.segment,
+.review-switch .tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  border: 0;
+  /* Concentric with the 12px track and its 4px padding. */
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.segment:hover,
+.review-switch .tab:hover {
+  color: var(--ink);
+}
+
+.segment[aria-current='page'],
+.review-switch .tab[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+/* A guardian's view of the children: one panel per child. */
+.family-list,
+.family-exams {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.family-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 1.25rem;
+}
+
+.family-child {
+  gap: 0.75rem;
+}
+
+.family-child-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.family-child-name {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.family-child-name:hover {
+  text-decoration: underline;
+}
+
+.family-exams {
+  display: grid;
+  border-top: 1px solid var(--line);
+}
+
+.family-exam {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.375rem 1rem;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.family-exam-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.family-exam:hover .family-exam-title {
+  text-decoration: underline;
+}
+
+.family-exam-when,
+.family-exam-empty {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.family-exam .readiness,
+.family-exam-empty {
+  grid-column: 1 / -1;
+}
+
+/* ---- The exam page ---- */
+
+.exam-layout {
+  display: grid;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (min-width: 64rem) {
+  .exam-layout {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+  }
+
+  /* The countdown sits beside the cards, at the end (left) side. */
+  .exam-today {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: 2.5rem;
+  }
+}
+
+.exam-today {
+  justify-items: center;
+  gap: 1.5rem;
+  padding-block: 1.75rem;
+}
+
+.exam-today .sheet {
+  width: 11rem;
+}
+
+.exam-today .sheet-number {
+  font-size: 5rem;
+}
+
+.today-practice {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: stretch;
+  width: 100%;
+  text-align: center;
+}
+
+.today-practice-meta {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  margin-inline: auto;
+}
+
+.cards-section {
+  gap: 1.25rem;
 }
 
 /* Term and definition side by side from tablet width, stacked on phones. */
@@ -853,7 +1775,7 @@ mark {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--rule);
+  border-top: 1px solid var(--line);
 }
 
 .card-row {
@@ -863,10 +1785,14 @@ mark {
   justify-content: space-between;
   gap: 0.25rem 1rem;
   padding-block: 0.75rem;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--line);
   /* An exam can hold thousands of cards; rows off screen skip layout and paint. */
   content-visibility: auto;
   contain-intrinsic-size: auto 4.5rem;
+}
+
+.card-row:last-child {
+  border-bottom: 0;
 }
 
 .card-row > .card-form {
@@ -880,7 +1806,7 @@ mark {
 }
 
 .card-front {
-  font-weight: 700;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -895,91 +1821,64 @@ mark {
 }
 
 .row-actions .link {
-  min-height: 3.5rem;
+  color: var(--ink-soft);
+  font-weight: 500;
 }
 
 .danger-zone {
-  padding-block-start: var(--line);
-  border-top: 1px solid var(--rule);
+  padding-block-start: 0.5rem;
 }
 
-.link-danger {
-  color: var(--margin-red);
-  min-height: 3.5rem;
+/* ---- Import ---- */
+
+.import-grid {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
 }
 
-.field textarea {
-  min-height: calc(var(--line) * 8);
-  padding: 0 0.75rem;
-  border: 0;
-  border-bottom: 2px solid var(--ink);
-  border-radius: 0;
-  /* The paste box is ruled like the page around it. */
-  background-color: rgb(255 255 255 / 0.85);
-  background-image: linear-gradient(to bottom, transparent calc(var(--line) - 1px), var(--rule) 0);
-  background-size: 100% var(--line);
-  background-attachment: local;
-  color: var(--ink);
-  font: inherit;
-  font-size: max(1rem, var(--step-0));
-  line-height: var(--line);
-  resize: vertical;
-}
+@media (min-width: 64rem) {
+  .import-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 
-.field textarea::placeholder {
-  color: var(--ink-soft);
-  opacity: 0.8;
-}
-
-.field .file-input {
-  min-height: 3.5rem;
-  padding: 0.5rem 0;
-  border: 0;
-  background: none;
-}
-
-.file-input::file-selector-button {
-  min-height: 3rem;
-  margin-inline-end: 1rem;
-  padding-inline: 1.25rem;
-  border: 2px solid var(--ink);
-  border-radius: var(--radius-sheet);
-  background: #fff;
-  color: var(--ink);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
+  .import-paste {
+    grid-row: span 2;
+  }
 }
 
 .preview {
-  display: grid;
-  gap: var(--line);
+  gap: 1.25rem;
 }
 
 .row-errors {
   display: grid;
   gap: 0.5rem;
-  padding-inline-start: 1rem;
-  border-inline-start: 4px solid var(--margin-red);
+  padding: 1rem;
+  border-radius: var(--radius-button);
+  background: var(--error-tint);
+}
+
+.row-errors h2 {
+  font-size: 1.125rem;
 }
 
 .row-errors ul {
   margin: 0;
   padding-inline-start: 1.25rem;
-  color: var(--margin-red);
-  font-weight: 700;
+  color: var(--error);
+  font-weight: 600;
 }
 
 .preview-table {
   width: 100%;
   border-collapse: collapse;
-  background: rgb(255 255 255 / 0.85);
 }
 
 .preview-table th,
 .preview-table td {
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--rule);
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--line);
   text-align: start;
   vertical-align: top;
   /* Unlike "anywhere", only breaks a word that cannot fit, so "פוטוסינתזה" stays whole. */
@@ -987,11 +1886,13 @@ mark {
 }
 
 .preview-table th {
-  border-bottom: 2px solid var(--ink);
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 
 .preview-row {
-  color: var(--ink-soft);
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
   width: 4rem;
 }
@@ -1001,75 +1902,12 @@ mark {
   contain-intrinsic-size: auto 2.75rem;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .button,
-  .profile-tag,
-  .stub,
-  .tab,
-  .choice span,
-  .dialog[open] {
-    transition: none;
-  }
-}
-
-/* ---- Stage 5: daily practice ---- */
-
-/* The highlighter marks what to do today, so the way into today's practice wears it. */
-.button-today {
-  background: var(--highlighter);
-  color: var(--ink);
-}
-
-.button-today:hover:not(:disabled) {
-  background: #ecd94a;
-  border-color: var(--ink);
-}
-
-.exam-item {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  border-bottom: 1px solid var(--rule);
-}
-
-.exam-item .exam-row {
-  flex: 1;
-  min-width: 0;
-  border-bottom: 0;
-}
-
-.exam-practice {
-  flex: none;
-  padding-inline: 1.25rem;
-}
-
-/* Phones: the button goes under the exam's text, so the title keeps its width. */
-@media (max-width: 30rem) {
-  .exam-item {
-    flex-wrap: wrap;
-    gap: 0;
-    padding-block-end: 0.75rem;
-  }
-
-  .exam-practice {
-    margin-inline-start: calc(var(--stub-width) + var(--row-gap));
-  }
-}
-
-.today-practice {
-  display: grid;
-  gap: 0.5rem;
-  justify-items: start;
-}
-
-.today-practice-meta {
-  color: var(--ink-soft);
-  font-size: 1rem;
-  font-variant-numeric: tabular-nums;
-}
+/* ---- Daily practice ---- */
 
 .practice-page {
-  grid-template-rows: auto 1fr;
+  max-width: 48rem;
+  margin-inline: auto;
+  width: 100%;
 }
 
 .practice-bar {
@@ -1078,23 +1916,26 @@ mark {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1.5rem;
-  padding-block: var(--line) 0.5rem;
+}
+
+.practice-bar .back-link {
+  margin-block: 0;
 }
 
 .practice-progress {
   display: grid;
   justify-items: end;
-  gap: 0.25rem;
-  font-weight: 700;
+  gap: 0.375rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .practice-track {
   display: block;
   width: 8rem;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--rule);
+  height: 6px;
+  border-radius: 999px;
+  background: var(--track);
   overflow: hidden;
 }
 
@@ -1102,38 +1943,35 @@ mark {
 .practice-fill {
   display: block;
   height: 100%;
-  background: var(--ink);
+  background: var(--blue);
   transform-origin: right;
   transition: transform 240ms ease-out;
 }
 
 .practice-intro,
 .practice-notice {
-  display: grid;
-  gap: var(--line);
-  align-content: start;
+  gap: 1.25rem;
   justify-items: start;
-  max-width: 34rem;
-  padding-block: var(--line) calc(var(--line) * 3);
+  max-width: 40rem;
 }
 
-.practice-intro h1,
-.practice-notice h1,
-.practice-finish h1 {
-  font-size: var(--step-3);
-  line-height: calc(var(--line) * 1.75);
+@media (min-width: 40rem) {
+  .practice-intro,
+  .practice-notice {
+    padding: 2rem;
+  }
 }
 
 .practice-intro-exam {
-  margin-block-start: calc(var(--line) * -1);
-  color: var(--ink-soft);
-  font-weight: 700;
+  margin-block-start: -0.75rem;
+  color: var(--muted);
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
 .practice-today {
-  font-size: var(--step-1);
-  font-weight: 700;
+  font-size: 1.25rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1141,8 +1979,10 @@ mark {
   display: grid;
   gap: 0.25rem;
   justify-items: start;
-  padding-inline-start: 1rem;
-  border-inline-start: 4px solid var(--rule);
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-button);
+  background: var(--blue-tint);
+  color: var(--ink);
 }
 
 .practice-start {
@@ -1150,33 +1990,33 @@ mark {
 }
 
 .practice-wait {
-  padding-block: calc(var(--line) * 2);
+  padding-block: 2rem;
 }
 
 .practice-problem {
   display: grid;
   gap: 0.5rem;
   justify-items: start;
-  padding-inline-start: 1rem;
-  border-inline-start: 4px solid var(--margin-red);
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-button);
+  background: var(--error-tint);
 }
 
 .practice-problem p {
-  font-weight: 700;
+  color: var(--error);
+  font-weight: 600;
 }
 
 /* The card and its buttons. On phones the buttons sit at the bottom, under the thumb. */
 .practice-stage {
   display: flex;
   flex-direction: column;
-  gap: var(--line);
-  justify-self: center;
-  width: min(100%, 40rem);
-  padding-block-start: var(--line);
+  gap: 1.5rem;
+  width: 100%;
   perspective: 1600px;
 }
 
-/* An index card: a red line under the top margin, faint blue rules below it. */
+/* An index card: white, an ink border, a red line under the top margin. */
 .flashcard {
   display: grid;
   transform-style: preserve-3d;
@@ -1194,21 +2034,15 @@ mark {
   align-content: center;
   justify-items: center;
   gap: 0.75rem;
-  min-height: 15rem;
-  padding: 3.75rem clamp(1rem, 5vw, 2rem) calc(var(--line) * 1.5);
+  min-height: 16rem;
+  padding: 4rem clamp(1.25rem, 5vw, 2.5rem) 2.25rem;
   border: 2px solid var(--ink);
-  border-radius: var(--radius-sheet);
+  border-radius: var(--radius-panel);
   background-color: #fff;
-  background-image:
-    linear-gradient(var(--margin-red), var(--margin-red)),
-    linear-gradient(to bottom, transparent calc(var(--line) - 1px), var(--rule) 0);
-  background-size:
-    100% 2px,
-    100% var(--line);
-  background-position:
-    0 2.75rem,
-    0 2.75rem;
-  background-repeat: no-repeat, repeat;
+  background-image: linear-gradient(var(--binding-red), var(--binding-red));
+  background-size: 100% 2px;
+  background-position: 0 2.75rem;
+  background-repeat: no-repeat;
   text-align: center;
   backface-visibility: hidden;
 }
@@ -1219,11 +2053,11 @@ mark {
 
 .flashcard-kind {
   position: absolute;
-  inset-block-start: 0.6rem;
-  inset-inline-start: 1rem;
-  color: var(--ink-soft);
+  inset-block-start: 0.7rem;
+  inset-inline-start: 1.125rem;
+  color: var(--muted);
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .flashcard-text,
@@ -1235,25 +2069,25 @@ mark {
 }
 
 .flashcard-front .flashcard-text {
-  font-family: var(--font-display);
-  font-size: var(--step-3);
+  font-size: clamp(1.625rem, 1.2rem + 1.6vw, 2.25rem);
+  font-weight: 700;
   line-height: 1.3;
   text-wrap: balance;
 }
 
 .flashcard-question {
-  color: var(--ink-soft);
+  color: var(--muted);
   font-size: 1rem;
 }
 
 .flashcard-back .flashcard-text {
-  font-size: var(--step-1);
-  font-weight: 700;
+  font-size: 1.375rem;
+  font-weight: 600;
   line-height: 1.5;
 }
 
 .flashcard[data-size='medium'] .flashcard-front .flashcard-text {
-  font-size: var(--step-1);
+  font-size: 1.375rem;
   line-height: 1.5;
 }
 
@@ -1264,10 +2098,9 @@ mark {
 }
 
 .flashcard[data-size='long'] .flashcard-text {
-  font-family: var(--font-body);
-  font-size: var(--step-0);
+  font-size: 1.0625rem;
   font-weight: 400;
-  line-height: var(--line);
+  line-height: 1.6;
 }
 
 .practice-actions {
@@ -1275,22 +2108,22 @@ mark {
   bottom: 0;
   margin-block-start: auto;
   padding-block: 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
-  background: var(--paper);
+  background: var(--page);
 }
 
 @media (min-width: 52rem) {
   .practice-actions {
     position: static;
     margin-block-start: 0;
+    padding: 0;
     background: none;
   }
 }
 
 .reveal {
-  gap: 0.75rem;
   width: 100%;
-  min-height: 4rem;
-  font-size: var(--step-1);
+  min-height: 3.75rem;
+  font-size: 1.1875rem;
 }
 
 .grades {
@@ -1305,10 +2138,10 @@ mark {
 .grades legend {
   margin-block-end: 0.5rem;
   padding: 0;
-  font-weight: 700;
+  font-weight: 600;
 }
 
-/* The colored top edge repeats the words; the words carry the meaning. */
+/* The coloured top edge repeats the words; the words carry the meaning. */
 .grade {
   position: relative;
   display: grid;
@@ -1317,10 +2150,10 @@ mark {
   gap: 0.125rem;
   min-height: 4.5rem;
   padding: 0.5rem 0.25rem;
-  border: 2px solid var(--ink);
-  border-top-width: 6px;
-  border-radius: var(--radius-sheet);
-  background: #fff;
+  border: 1px solid var(--field-edge);
+  border-top: 5px solid var(--blue);
+  border-radius: var(--radius-button);
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
   cursor: pointer;
@@ -1331,7 +2164,7 @@ mark {
 }
 
 .grade:hover {
-  background: var(--paper);
+  background: var(--page);
 }
 
 .grade:active {
@@ -1339,11 +2172,11 @@ mark {
 }
 
 .grade[data-grade='AGAIN'] {
-  border-top-color: var(--margin-red);
+  border-top-color: var(--binding-red);
 }
 
 .grade[data-grade='HARD'] {
-  border-top-color: var(--ink-soft);
+  border-top-color: var(--muted);
 }
 
 .grade[data-grade='EASY'] {
@@ -1351,14 +2184,14 @@ mark {
 }
 
 .grade-label {
-  font-family: var(--font-display);
-  font-size: var(--step-1);
+  font-size: 1.25rem;
+  font-weight: 700;
   line-height: 1.2;
 }
 
 .grade-hint {
-  color: var(--ink-soft);
-  font-size: 0.875rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
   line-height: 1.2;
 }
 
@@ -1390,22 +2223,21 @@ mark {
 
 /* The finish: today's sheet tears off the pad, tomorrow's is under it. */
 .practice-finish {
-  display: grid;
-  gap: calc(var(--line) * 1.5);
-  align-content: center;
-  padding-block: var(--line) calc(var(--line) * 3);
+  gap: 2rem;
+  align-items: center;
+  padding-block: 2rem;
 }
 
-@media (min-width: 52rem) {
+@media (min-width: 40rem) {
   .practice-finish {
-    grid-template-columns: 1fr 1.2fr;
-    align-items: center;
+    grid-template-columns: auto 1fr;
+    padding: 2.5rem;
   }
 }
 
 .practice-finish-copy {
   display: grid;
-  gap: var(--line);
+  gap: 1rem;
   justify-items: start;
 }
 
@@ -1416,17 +2248,12 @@ mark {
 .tear {
   display: grid;
   justify-self: center;
-  width: min(100%, 18rem);
+  width: 12.5rem;
 }
 
 .tear > .sheet {
   grid-area: 1 / 1;
   width: 100%;
-}
-
-.sheet-number[data-word='true'] {
-  font-size: var(--step-3);
-  padding-block: 1.5rem;
 }
 
 .tear-torn {
@@ -1436,7 +2263,7 @@ mark {
 
 @keyframes tear-away {
   0% {
-    transform: rotate(-1.5deg);
+    transform: rotate(-2deg);
   }
   20% {
     transform: rotate(-5deg) translateY(0.25rem);
@@ -1447,154 +2274,37 @@ mark {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .flashcard,
-  .grade,
-  .practice-fill {
-    transition: none;
-  }
-
-  /* No turning: the answer side simply takes the front's place. */
-  .flashcard[data-revealed='true'] {
-    transform: none;
-  }
-
-  .flashcard-back {
-    transform: none;
-  }
-
-  .flashcard[data-revealed='false'] .flashcard-back,
-  .flashcard[data-revealed='true'] .flashcard-front {
-    visibility: hidden;
-  }
-
-  /* Tomorrow's sheet is simply there. */
-  .tear-torn {
-    display: none;
-  }
-}
-
 .practice-note {
   color: var(--ink-soft);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .practice-exit {
   flex-basis: 100%;
 }
 
-/* ---- Stage 6: progress ---- */
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
+.leave-ask {
+  margin-block-end: 1.5rem;
 }
 
-/* Readiness: a ruler filled with ink. The unfilled track is the rule colour, one step off. */
-.readiness {
-  display: grid;
-  gap: 0.35rem;
-  justify-items: start;
-}
-
-.readiness-track {
-  position: relative;
-  justify-self: stretch;
-  block-size: 0.5rem;
-  border-radius: 999px;
-  background: var(--rule);
-  overflow: hidden;
-}
-
-.readiness-fill {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  border-radius: inherit;
-  background: var(--ink);
-}
-
-.readiness[data-size='small'] {
-  inline-size: 9rem;
-}
-
-.readiness-label {
-  font-size: 1rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.readiness[data-size='large'] .readiness-track {
-  block-size: 1rem;
-  /* Tick marks every tenth, like a ruler's centimetres. */
-  background-image: repeating-linear-gradient(
-    to left,
-    transparent 0 calc(10% - 2px),
-    rgb(255 255 255 / 0.7) calc(10% - 2px) 10%
-  );
-  background-color: var(--rule);
-}
-
-.readiness-number {
-  font-size: 3.5rem;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.readiness-percent {
-  font-size: var(--step-1);
-  margin-inline-start: 0.1em;
-}
-
-.progress-page {
-  display: grid;
-  gap: calc(var(--line) * 1.5);
-  align-content: start;
-  max-width: 52rem;
-  padding-block: var(--line) calc(var(--line) * 3);
-}
-
-.progress-head {
-  display: grid;
-  gap: calc(var(--line) / 2);
-}
-
-.progress-head h1 {
-  font-size: var(--step-3);
-  line-height: calc(var(--line) * 1.75);
-  overflow-wrap: anywhere;
-}
-
-.progress-page h2 {
-  font-size: var(--step-1);
-}
+/* ---- Progress ---- */
 
 .progress-hero {
-  display: grid;
-  gap: calc(var(--line) * 1.5);
-  align-items: center;
-}
-
-@media (min-width: 52rem) {
-  .progress-hero {
-    grid-template-columns: 1fr 1.2fr;
-  }
-}
-
-.progress-hero .sheet {
-  width: min(100%, 17rem);
+  gap: 2.5rem;
 }
 
 .progress-readiness {
+  flex: 1 1 20rem;
   display: grid;
-  gap: calc(var(--line) / 2);
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+@media (max-width: 40rem) {
+  .progress-hero {
+    justify-content: center;
+    padding: 1.5rem 1.25rem;
+  }
 }
 
 .progress-explain,
@@ -1603,276 +2313,151 @@ mark {
 }
 
 .progress-note {
-  font-size: 1rem;
+  font-size: 0.9375rem;
 }
 
 .progress-streak {
-  font-weight: 700;
+  font-weight: 600;
 }
 
-/* The one sentence to act on, written in the margin with the red line beside it. */
+/* The one sentence to act on. */
 .progress-advice {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.875rem;
   justify-items: start;
-  padding-inline-start: 1rem;
-  border-inline-start: 4px solid var(--margin-red);
-  font-weight: 700;
+  padding: 1.125rem 1.25rem;
+  border-radius: var(--radius-panel);
+  background: var(--blue-tint);
+  font-weight: 600;
+}
+
+/* The counts take a full row; the week and the days ahead sit side by side under them. */
+.progress-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.progress-grid > :first-child {
+  grid-column: 1 / -1;
 }
 
 .progress-block {
-  display: grid;
-  gap: calc(var(--line) / 2);
+  gap: 0.875rem;
 }
 
 .counts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.75rem;
   margin: 0;
-  border-top: 1px solid var(--rule);
 }
 
 .counts-item {
   display: grid;
   align-content: start;
-  padding: 0.75rem 0.75rem 0.75rem 0;
-  border-bottom: 1px solid var(--rule);
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--radius-button);
+  background: var(--page);
 }
 
 .counts dt {
   color: var(--ink-soft);
-  font-size: 1rem;
+  font-size: 0.875rem;
 }
 
 .counts dd {
   order: -1;
   margin: 0;
-  font-size: var(--step-1);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Seven days of answers: thin ink columns standing on one baseline. */
-.activity {
-  margin: 0;
-}
-
-.activity-bars {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 2px;
-  max-width: 28rem;
-}
-
-.activity-day {
-  display: grid;
-  grid-template-rows: var(--line) 7rem auto;
-  justify-items: center;
-}
-
-.activity-value {
-  font-size: 1rem;
+  font-size: 1.5rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.activity-column {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  inline-size: 100%;
-  border-bottom: 1px solid var(--ink-soft);
-}
-
-.activity-bar {
-  inline-size: min(1.5rem, 70%);
-  border-radius: 4px 4px 0 0;
-  background: var(--ink);
-}
-
-.activity-bar[data-empty='true'] {
-  block-size: 0;
-}
-
-.activity-day[data-today='true'] .activity-bar {
-  background: var(--highlighter);
-  box-shadow: inset 0 0 0 2px var(--ink);
-}
-
-.activity-label {
-  padding-block-start: 0.25rem;
-  color: var(--ink-soft);
-  font-size: 1rem;
-}
-
-.activity-day[data-today='true'] .activity-label {
-  color: var(--ink);
-  font-weight: 700;
 }
 
 .forecast {
   width: 100%;
-  max-width: 32rem;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
 
 .forecast th,
 .forecast td {
-  padding: 0.25rem 0.5rem;
-  border-bottom: 1px solid var(--rule);
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--line);
   text-align: start;
   font-weight: 400;
 }
 
 .forecast thead th {
-  border-bottom: 2px solid var(--ink);
-  color: var(--ink-soft);
-  font-size: 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
 .forecast tbody th {
-  font-weight: 700;
+  font-weight: 600;
 }
 
-.learner-streak {
-  font-weight: 700;
-}
+/* ---- Children ---- */
 
-.exam-row-progress {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 1rem;
-  padding-block-start: 0.25rem;
-}
-
-.exam-row-today {
-  color: var(--ink-soft);
-  font-size: 1rem;
-}
-
-/* A guardian's view of the children: one ruled entry per child, no boxes. */
-.family {
+.children-layout {
   display: grid;
-  gap: calc(var(--line) / 2);
-  padding-block-start: var(--line);
+  gap: 1.25rem;
+  align-items: start;
 }
 
-.family h2 {
-  font-size: var(--step-1);
+@media (min-width: 64rem) {
+  .children-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-.family-list,
-.family-exams {
+.child-list {
+  gap: 0;
   margin: 0;
-  padding: 0;
+  padding-block: 0.5rem;
   list-style: none;
 }
 
-.family-list {
-  border-top: 1px solid var(--rule);
-}
-
-.family-child {
-  display: grid;
-  gap: 0.25rem;
-  padding-block: 0.75rem;
-  border-bottom: 1px solid var(--rule);
-}
-
-.family-child-head {
+.child-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.25rem 1rem;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--line);
 }
 
-.family-child-name {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  font-family: var(--font-display);
-  font-size: var(--step-1);
-  text-decoration: none;
+.child-row:last-child {
+  border-bottom: 0;
 }
 
-.family-child-name:hover {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.2em;
+.child-name {
+  font-size: 1.125rem;
+  font-weight: 600;
 }
 
-.family-child-today {
-  font-weight: 700;
-}
-
-.family-child-today[data-done='true'] {
-  color: var(--ok);
-}
-
-.family-child-streak,
-.family-child-empty {
-  color: var(--ink-soft);
-  font-size: 1rem;
-}
-
-.family-exam {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 0 1rem;
-  min-height: 3rem;
-  padding-block: 0.35rem;
-  text-decoration: none;
-  touch-action: manipulation;
-}
-
-.family-exam-title {
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-.family-exam:hover .family-exam-title {
-  text-decoration: underline;
-}
-
-.family-exam-when,
-.family-exam-empty {
-  color: var(--ink-soft);
-  font-size: 1rem;
-}
-
-.family-exam .readiness,
-.family-exam-empty {
-  grid-column: 1 / -1;
+.form-page {
+  max-width: 42rem;
 }
 
 /* ---- Cards from a document ---- */
 
 .document-review {
-  display: grid;
-  gap: var(--line);
-  align-content: start;
-  max-width: 76rem;
-  /* Room for the sticky add bar. */
-  padding-block: var(--line) calc(var(--line) * 5);
+  max-width: 82rem;
+  /* Room for the fixed add bar. */
+  padding-block-end: 5rem;
 }
 
-.review-head {
+.review-section {
   display: grid;
-  gap: calc(var(--line) / 2);
-}
-
-.review-head h1 {
-  font-size: var(--step-3);
-  line-height: calc(var(--line) * 1.75);
+  gap: 1.5rem;
 }
 
 .review-file {
-  color: var(--ink-soft);
-  font-weight: 700;
+  color: var(--muted);
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -1880,33 +2465,16 @@ mark {
   display: grid;
   gap: 0.25rem;
   margin: 0;
-  padding-inline-start: 1rem;
-  border-inline-start: 4px solid var(--margin-red);
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-button);
+  background: var(--error-tint);
+  color: var(--error);
   list-style: none;
-}
-
-.review-switch {
-  display: flex;
-  gap: 0.5rem;
-  border-bottom: 2px solid var(--ink);
-}
-
-.review-switch .tab {
-  margin-bottom: -2px;
-  color: var(--ink);
-  font: inherit;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-
-.review-switch .tab[aria-pressed='true'] {
-  border-bottom-color: var(--margin-red);
 }
 
 .review-columns {
   display: grid;
-  gap: calc(var(--line) * 1.5);
+  gap: 1.5rem;
   align-items: start;
 }
 
@@ -1933,8 +2501,8 @@ mark {
   /* The text stays in view while the list scrolls past it. */
   .review-text {
     position: sticky;
-    top: var(--line);
-    max-height: calc(100dvh - var(--line) * 5);
+    top: 1.5rem;
+    max-height: calc(100dvh - 8rem);
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -1942,9 +2510,7 @@ mark {
 
 .review-cards,
 .review-text {
-  display: grid;
-  gap: calc(var(--line) / 2);
-  align-content: start;
+  gap: 0.875rem;
 }
 
 .review-panel-head {
@@ -1955,11 +2521,7 @@ mark {
   gap: 0.5rem 1rem;
 }
 
-.review-panel-head h2 {
-  font-size: var(--step-1);
-}
-
-/* Each suggestion is a small index card: white, ink border, the red line under its top. */
+/* Each suggestion is a small card; a checked one gets an ink edge. */
 .draft-list {
   display: grid;
   gap: 0.75rem;
@@ -1973,20 +2535,20 @@ mark {
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0.75rem;
   align-items: start;
-  padding: 0.75rem;
-  border: 1px solid var(--rule);
-  border-top: 3px solid var(--rule);
-  border-radius: var(--radius-sheet);
-  background: rgb(255 255 255 / 0.7);
+  padding: 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  background: var(--page);
   content-visibility: auto;
   contain-intrinsic-size: auto 9rem;
-  transition: border-color 120ms ease-out;
+  transition:
+    border-color 120ms ease-out,
+    background-color 120ms ease-out;
 }
 
 .draft-card[data-checked] {
   border-color: var(--ink);
-  border-top-color: var(--margin-red);
-  background: #fff;
+  background: var(--surface);
 }
 
 /* The 24px box gets a 44px hit area from its label. */
@@ -2003,7 +2565,7 @@ mark {
   width: 1.5rem;
   height: 1.5rem;
   margin: 0;
-  accent-color: var(--ink);
+  accent-color: var(--blue);
   cursor: pointer;
 }
 
@@ -2017,24 +2579,33 @@ mark {
 .draft-back,
 .pick-form input {
   width: 100%;
-  padding: 0.35rem 0.5rem;
-  border: 0;
-  border-bottom: 1px solid var(--rule);
-  border-radius: 0;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
   background: transparent;
   color: var(--ink);
   font: inherit;
   /* At least 16px, so phones do not zoom in on focus. */
-  font-size: max(1rem, var(--step-0));
+  font-size: 1rem;
+}
+
+.draft-front:hover,
+.draft-back:hover {
+  border-color: var(--line);
+}
+
+.pick-form input {
+  border-color: var(--field-edge);
+  background: var(--surface);
 }
 
 .draft-front {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .draft-back {
-  min-height: calc(var(--line) * 2);
-  line-height: var(--line);
+  min-height: 3rem;
+  line-height: 1.55;
   field-sizing: content;
   resize: vertical;
 }
@@ -2042,19 +2613,25 @@ mark {
 .draft-front:focus-visible,
 .draft-back:focus-visible,
 .pick-form input:focus-visible {
-  outline: none;
-  border-bottom: 2px solid var(--ink);
-  background: var(--paper);
+  border-color: var(--blue);
+  outline: 2px solid var(--blue);
+  outline-offset: 0;
+  background: var(--surface);
 }
 
 .draft-front[aria-invalid='true'],
 .draft-back[aria-invalid='true'] {
-  border-bottom: 2px solid var(--margin-red);
+  border-color: var(--error);
 }
 
 .draft-why {
-  color: var(--ink-soft);
-  font-size: 0.95rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.draft-why .form-error {
+  padding: 0;
+  background: none;
 }
 
 .draft-remove {
@@ -2063,7 +2640,7 @@ mark {
 
 /* What is marked so far. */
 .pick-bar {
-  padding-block: 0.5rem;
+  padding-block: 0.25rem;
 }
 
 .pick-bar[data-active] {
@@ -2072,14 +2649,14 @@ mark {
   position: sticky;
   top: 0;
   z-index: 2;
-  padding: 0.75rem;
+  padding: 0.875rem;
   border: 2px solid var(--ink);
-  border-radius: var(--radius-sheet);
-  background: #fff;
+  border-radius: var(--radius-button);
+  background: var(--surface);
 }
 
 .pick-text {
-  font-weight: 700;
+  font-weight: 600;
   /* The marked side carries the same pen stroke as in the text. */
   text-decoration: underline;
   text-decoration-thickness: 2px;
@@ -2103,19 +2680,19 @@ mark {
   padding-inline: 1.25rem;
 }
 
-/* The document, written on the ruled page; a quiet rule line leaves room for margin ticks. */
+/* The document; a quiet rule line leaves room for margin ticks. */
 .doc-text {
   position: relative;
   display: grid;
   padding-inline-start: 0.25rem;
-  border-inline-start: 2px solid var(--rule);
+  border-inline-start: 2px solid var(--line);
 }
 
 .doc-page {
-  margin-block: calc(var(--line) / 2) 0;
+  margin-block: 0.75rem 0;
   padding-inline-start: 1.25rem;
-  color: var(--ink-soft);
-  font-size: 0.95rem;
+  color: var(--muted);
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2125,23 +2702,22 @@ mark {
   gap: 0 0.75rem;
   align-items: start;
   content-visibility: auto;
-  contain-intrinsic-size: auto calc(var(--line) * 2);
+  contain-intrinsic-size: auto 3.5rem;
 }
 
 .doc-content {
   margin: 0;
   padding-block: 0.25rem;
+  line-height: 1.6;
   overflow-wrap: break-word;
   user-select: text;
 }
 
 h3.doc-content {
-  text-wrap: balance;
-  font-family: var(--font-display);
-  font-size: var(--step-1);
-  font-weight: 400;
-  line-height: calc(var(--line) * 1.25);
-  padding-block-start: calc(var(--line) / 2);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.35;
+  padding-block-start: 0.75rem;
 }
 
 .doc-block[data-kind='listItem'] .doc-content {
@@ -2154,7 +2730,7 @@ h3.doc-content {
   display: inline-block;
   width: 1.25rem;
   text-indent: 0;
-  color: var(--ink-soft);
+  color: var(--muted);
 }
 
 /* A suggestion came from here: a tick at the start, as a teacher would mark it. It has its own
@@ -2162,7 +2738,7 @@ h3.doc-content {
 .doc-block::before {
   content: '';
   padding-block-start: 0.25rem;
-  color: var(--ink-soft);
+  color: var(--ok);
   font-weight: 700;
 }
 
@@ -2174,11 +2750,11 @@ h3.doc-content {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 0 1rem;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--line);
 }
 
 .doc-cells > :first-child {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .doc-mark {
@@ -2188,12 +2764,7 @@ h3.doc-content {
 
 .doc-mark .link {
   min-height: 2.75rem;
-  font-size: 0.95rem;
-}
-
-.link-quiet {
-  color: var(--ink-soft);
-  font-weight: 400;
+  font-size: 0.9375rem;
 }
 
 .doc-mark-choices {
@@ -2216,7 +2787,7 @@ h3.doc-content {
 }
 
 .doc-text ::selection {
-  background: var(--rule);
+  background: var(--blue-tint);
   color: var(--ink);
 }
 
@@ -2225,11 +2796,11 @@ h3.doc-content {
   z-index: 3;
   display: flex;
   gap: 0.5rem;
-  padding: 0.4rem;
+  padding: 0.375rem;
   border: 2px solid var(--ink);
   /* Concentric with the buttons inside it. */
-  border-radius: calc(var(--radius-sheet) + 0.4rem);
-  background: #fff;
+  border-radius: calc(var(--radius-button) + 0.375rem);
+  background: var(--surface);
   animation: selection-actions-in 140ms ease-out;
 }
 
@@ -2251,13 +2822,26 @@ h3.doc-content {
   scroll-padding-block-end: 6rem;
 }
 
+/* Phones: the fixed tab bar (and the add bar on top of it) must not cover a focused field. */
+@media (max-width: 51.99rem) {
+  :root:has(.tabbar) {
+    scroll-padding-block-end: calc(var(--tabbar-height) + 1rem);
+  }
+
+  :root:has(.tabbar):has(.review-bar) {
+    scroll-padding-block-end: calc(var(--tabbar-height) + 6rem);
+  }
+}
+
+/* Fixed over the content area only: above the tab bar on phones, beside the sidebar. */
 .review-bar {
   position: fixed;
-  inset-inline: 0;
-  bottom: 0;
+  inset-inline-start: var(--shell-start, 0px);
+  inset-inline-end: 0;
+  bottom: var(--shell-bottom, 0px);
   z-index: 5;
-  border-top: 2px solid var(--ink);
-  background: var(--paper);
+  border-top: 1px solid var(--line);
+  background: var(--surface);
   padding-bottom: env(safe-area-inset-bottom);
 }
 
@@ -2266,9 +2850,14 @@ h3.doc-content {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
-  max-width: 76rem;
-  margin-inline: auto;
-  padding: 0.75rem clamp(1rem, 4vw, 2.5rem);
+  max-width: 82rem;
+  padding: 0.75rem 1.25rem;
+}
+
+@media (min-width: 52rem) {
+  .review-bar-inner {
+    padding-inline: 3rem;
+  }
 }
 
 .review-bar-inner .button[type='submit'] {
@@ -2290,13 +2879,44 @@ h3.doc-content {
   }
 }
 
+/* ---- Motion only answers an action; with reduced motion, nothing moves ---- */
+
 @media (prefers-reduced-motion: reduce) {
+  .button,
+  .profile-tag,
+  .choice span,
+  .dialog[open],
+  .account-menu:popover-open,
+  .sidebar-link,
+  .exam-card,
+  .flashcard,
+  .grade,
+  .practice-fill,
+  .draft-card,
+  .doc-mark .link-quiet {
+    transition: none;
+  }
+
   .selection-actions {
     animation: none;
   }
 
-  .draft-card,
-  .doc-mark .link-quiet {
-    transition: none;
+  /* No turning: the answer side simply takes the front's place. */
+  .flashcard[data-revealed='true'] {
+    transform: none;
+  }
+
+  .flashcard-back {
+    transform: none;
+  }
+
+  .flashcard[data-revealed='false'] .flashcard-back,
+  .flashcard[data-revealed='true'] .flashcard-front {
+    visibility: hidden;
+  }
+
+  /* Tomorrow's sheet is simply there. */
+  .tear-torn {
+    display: none;
   }
 }

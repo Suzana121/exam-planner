@@ -1,6 +1,6 @@
 // Full font files: unicode-range means the browser fetches only the subsets a page uses.
-import '@fontsource/assistant/400.css';
-import '@fontsource/assistant/700.css';
+// Rubik is one variable file for every weight (400–700 are used).
+import '@fontsource-variable/rubik/wght.css';
 import '@fontsource/secular-one/400.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

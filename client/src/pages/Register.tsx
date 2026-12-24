@@ -23,9 +23,9 @@ export function Register() {
   }, KEEP);
 
   return (
-    <main className="page">
+    <main className="guest">
       <Masthead />
-      <section className="form-page" aria-labelledby="register-title">
+      <section className="panel auth-panel" aria-labelledby="register-title">
         <h1 id="register-title">פתיחת חשבון</h1>
         <p className="lede">החשבון שלך. אחר כך אפשר להוסיף פרופילים לילדים.</p>
 

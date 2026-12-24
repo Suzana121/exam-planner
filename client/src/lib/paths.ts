@@ -5,9 +5,12 @@ export function examsListPath(learnerId: string, activeUserId: string): string {
   return learnerId === activeUserId ? '/' : `/${learnerQuery(learnerId)}`;
 }
 
+/** The form for a new exam for the active profile. */
+export const NEW_EXAM_PATH = '/exams/new';
+
 /** The form for a new exam, for the active profile or (from a guardian) for a child. */
 export function newExamPath(learnerId: string, activeUserId: string): string {
-  return learnerId === activeUserId ? '/exams/new' : `/exams/new${learnerQuery(learnerId)}`;
+  return learnerId === activeUserId ? NEW_EXAM_PATH : `${NEW_EXAM_PATH}${learnerQuery(learnerId)}`;
 }
 
 export const examPath = (examId: string) => `/exams/${encodeURIComponent(examId)}`;

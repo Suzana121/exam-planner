@@ -4,11 +4,10 @@ import { getProgress, getStudySession, type ExamProgress, type StudySession } fr
 import { useSession } from '../auth/AuthContext';
 import { ActivityChart } from '../components/ActivityChart';
 import { CountdownSheet } from '../components/CountdownSheet';
-import { Masthead } from '../components/Masthead';
 import { PageStatus } from '../components/PageStatus';
 import { ReadinessMeter } from '../components/ReadinessMeter';
 import { useLoad } from '../hooks/useLoad';
-import { daysLeftText, formatDay, shortDay, todayText } from '../lib/format';
+import { daysLeftText, formatDay, practiceLabel, shortDay, todayText } from '../lib/format';
 import { examPath, importPath, practicePath } from '../lib/paths';
 import {
   adviceOf,
@@ -56,71 +55,66 @@ function ProgressView({
   const canPractise = isOwn && !isOver && session.cards.length > 0;
 
   return (
-    <main className="page">
-      <Masthead>
-        <Link to={examPath(exam.id)} className="link">
+    <div className="page">
+      <header className="page-head">
+        <Link to={examPath(exam.id)} className="back-link">
           חזרה למבחן
         </Link>
-      </Masthead>
+        <h1 id="progress-title">ההתקדמות ב{exam.title}</h1>
+        <p className="lede">
+          {daysLeftText(exam.daysLeft)}, {formatDay(exam.examDate)}.
+          {isOwn ? null : ` המבחן של ${ownerName}.`}
+        </p>
+      </header>
 
-      <section className="progress-page" aria-labelledby="progress-title">
-        <header className="progress-head">
-          <h1 id="progress-title">ההתקדמות ב{exam.title}</h1>
-          <p className="lede">
-            {daysLeftText(exam.daysLeft)}, {formatDay(exam.examDate)}.
-            {isOwn ? null : ` המבחן של ${ownerName}.`}
-          </p>
-        </header>
+      <div className="hero-panel progress-hero">
+        <CountdownSheet
+          daysLeft={exam.daysLeft}
+          examTitle={exam.title}
+          today={isOver ? undefined : sheetTodayText(session, activity.answeredToday)}
+        />
 
-        <div className="progress-hero">
-          <CountdownSheet
-            daysLeft={exam.daysLeft}
-            examTitle={exam.title}
-            today={isOver ? undefined : sheetTodayText(session, activity.answeredToday)}
-          />
-
-          <div className="progress-readiness">
-            <h2>מוכנות למבחן</h2>
-            <ReadinessMeter value={progress.readiness} size="large" />
-            <p className="progress-explain">{readinessText(counts.mastered, counts.total)}</p>
-          </div>
+        <div className="progress-readiness">
+          <h2>מוכנות למבחן</h2>
+          <ReadinessMeter value={progress.readiness} size="large" />
+          <p className="progress-explain">{readinessText(counts.mastered, counts.total)}</p>
         </div>
+      </div>
 
-        {isOver ? (
-          <p className="progress-advice">
-            {finalSummaryText(progress.readiness, activity.totalAnswers)}
-          </p>
-        ) : advice || canPractise ? (
-          <div className="progress-advice">
-            {advice ? <p>{advice}</p> : null}
-            {canPractise ? (
-              <Link to={practicePath(exam.id)} className="button button-today">
-                {phase === 'examDay' ? 'מבט אחרון לפני המבחן' : 'לתרגול של היום'}
-              </Link>
-            ) : null}
-          </div>
-        ) : null}
-
-        {hasCards ? (
-          <>
-            <Counts counts={counts} />
-            <Activity activity={activity} />
-            {progress.forecast.length > 0 ? (
-              <Forecast forecast={progress.forecast} session={session} />
-            ) : null}
-          </>
-        ) : (
-          <div className="empty-state">
-            <p className="lede">
-              עוד אין כרטיסיות במבחן הזה. מוסיפים אותן בדף המבחן, או מייבאים רשימה מקובץ.
-            </p>
-            <Link to={importPath(exam.id)} className="button">
-              ייבוא כרטיסיות
+      {isOver ? (
+        <p className="progress-advice">
+          {finalSummaryText(progress.readiness, activity.totalAnswers)}
+        </p>
+      ) : advice || canPractise ? (
+        <div className="progress-advice">
+          {advice ? <p>{advice}</p> : null}
+          {canPractise ? (
+            <Link to={practicePath(exam.id)} className="button button-today">
+              {practiceLabel(phase)}
             </Link>
-          </div>
-        )}
-      </section>
-    </main>
+          ) : null}
+        </div>
+      ) : null}
+
+      {hasCards ? (
+        <div className="progress-grid">
+          <Counts counts={counts} />
+          <Activity activity={activity} />
+          {progress.forecast.length > 0 ? (
+            <Forecast forecast={progress.forecast} session={session} />
+          ) : null}
+        </div>
+      ) : (
+        <div className="panel empty-state">
+          <p className="lede">
+            עוד אין כרטיסיות במבחן הזה. מוסיפים אותן בדף המבחן, או מייבאים רשימה מקובץ.
+          </p>
+          <Link to={importPath(exam.id)} className="button">
+            ייבוא כרטיסיות
+          </Link>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -140,7 +134,7 @@ const COUNT_ROWS = [
 
 function Counts({ counts }: { counts: ExamProgress['counts'] }) {
   return (
-    <section className="progress-block" aria-labelledby="counts-title">
+    <section className="panel progress-block" aria-labelledby="counts-title">
       <h2 id="counts-title">הכרטיסיות</h2>
       <dl className="counts">
         {COUNT_ROWS.map(({ key, label }) => (
@@ -157,7 +151,7 @@ function Counts({ counts }: { counts: ExamProgress['counts'] }) {
 function Activity({ activity }: { activity: ExamProgress['activity'] }) {
   const weekTotal = activity.days.reduce((sum, day) => sum + day.answers, 0);
   return (
-    <section className="progress-block" aria-labelledby="activity-title">
+    <section className="panel progress-block" aria-labelledby="activity-title">
       <h2 id="activity-title">שבעת הימים האחרונים</h2>
       <p className="progress-streak">{streakText(activity.streak, activity.answeredToday)}</p>
       {activity.totalAnswers === 0 ? (
@@ -180,7 +174,7 @@ function Forecast({
   session: StudySession;
 }) {
   return (
-    <section className="progress-block" aria-labelledby="forecast-title">
+    <section className="panel progress-block" aria-labelledby="forecast-title">
       <h2 id="forecast-title">הימים הקרובים</h2>
       <table className="forecast">
         <thead>
