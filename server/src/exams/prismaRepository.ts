@@ -15,31 +15,54 @@ async function nullOn<T>(code: string, query: Promise<T>): Promise<T | null> {
   }
 }
 
-function toExam({ examDate, ...row }: ExamRow): Exam {
-  return { ...row, examDate: fromDbDate(examDate) };
+/**
+ * Who owns the deck. Read with `relationLoadStrategy: 'join'` (preview feature `relationJoins`)
+ * so it comes in the same SQL query as the exam; Prisma's default sends a second one.
+ */
+const withDeckOwner = { deck: { select: { ownerId: true } } } satisfies Prisma.ExamInclude;
+
+function toExam({ examDate, deck, ...row }: ExamRow & { deck: { ownerId: string } }): Exam {
+  return { ...row, deckOwnerId: deck.ownerId, examDate: fromDbDate(examDate) };
 }
 
 export function createPrismaExamRepository(prisma: PrismaClient): ExamRepository {
-  async function listByOwners(ownerIds: string[]) {
-    if (ownerIds.length === 0) return [];
-    const rows = await prisma.exam.findMany({
-      where: { ownerId: { in: ownerIds } },
-      orderBy: [{ examDate: 'asc' }, { createdAt: 'asc' }],
-      include: { _count: { select: { cards: true } } },
-    });
-    return rows.map(({ _count, ...row }) => ({ ...toExam(row), cardCount: _count.cards }));
-  }
-
   return {
-    listByOwners,
+    listByOwners: async (ownerIds) => {
+      if (ownerIds.length === 0) return [];
+      const rows = await prisma.exam.findMany({
+        relationLoadStrategy: 'join',
+        where: { ownerId: { in: ownerIds } },
+        orderBy: [{ examDate: 'asc' }, { createdAt: 'asc' }],
+        // Cards are counted through the deck, still in this one query.
+        include: {
+          deck: { select: { ...withDeckOwner.deck.select, _count: { select: { cards: true } } } },
+        },
+      });
+      return rows.map((row) => ({ ...toExam(row), cardCount: row.deck._count.cards }));
+    },
 
     findById: async (id) => {
-      const row = await prisma.exam.findUnique({ where: { id } });
+      const row = await prisma.exam.findUnique({
+        where: { id },
+        include: withDeckOwner,
+        relationLoadStrategy: 'join',
+      });
       return row ? toExam(row) : null;
     },
 
-    create: async ({ examDate, ...data }) =>
-      toExam(await prisma.exam.create({ data: { ...data, examDate: toDbDate(examDate) } })),
+    // One nested write: the exam and its personal deck exist together or not at all.
+    create: async ({ examDate, ownerId, deckId, ...data }) =>
+      toExam(
+        await prisma.exam.create({
+          data: {
+            ...data,
+            examDate: toDbDate(examDate),
+            owner: { connect: { id: ownerId } },
+            deck: deckId ? { connect: { id: deckId } } : { create: { ownerId, title: data.title } },
+          },
+          include: withDeckOwner,
+        }),
+      ),
 
     update: async (id, { examDate, ...data }) => {
       const row = await nullOn(
@@ -47,55 +70,63 @@ export function createPrismaExamRepository(prisma: PrismaClient): ExamRepository
         prisma.exam.update({
           where: { id },
           data: { ...data, ...(examDate && { examDate: toDbDate(examDate) }) },
+          include: withDeckOwner,
         }),
       );
       return row ? toExam(row) : null;
     },
 
-    delete: async (id) => {
-      const { count } = await prisma.exam.deleteMany({ where: { id } });
-      return count > 0;
-    },
+    delete: (id) =>
+      prisma.$transaction(async (tx) => {
+        const exam = await nullOn(
+          RECORD_NOT_FOUND,
+          tx.exam.delete({ where: { id }, select: { deckId: true } }),
+        );
+        if (!exam) return false;
+        // The deck goes too once no exam studies it; its cards cascade with it.
+        await tx.deck.deleteMany({ where: { id: exam.deckId, exams: { none: {} } } });
+        return true;
+      }),
   };
 }
 
 export function createPrismaCardRepository(prisma: PrismaClient): CardRepository {
   return {
-    listByExam: (examId) =>
-      prisma.card.findMany({ where: { examId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+    listByDeck: (deckId) =>
+      prisma.card.findMany({ where: { deckId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
 
-    count: (examId) => prisma.card.count({ where: { examId } }),
+    count: (deckId) => prisma.card.count({ where: { deckId } }),
 
-    create: (examId, card) =>
-      nullOn(FOREIGN_KEY_VIOLATION, prisma.card.create({ data: { ...card, examId } })),
+    create: (deckId, card) =>
+      nullOn(FOREIGN_KEY_VIOLATION, prisma.card.create({ data: { ...card, deckId } })),
 
-    addMany: (examId, pick) =>
+    addMany: (deckId, pick) =>
       prisma.$transaction(async (tx) => {
-        // Locking the exam row makes adds to one exam take turns, so two imports cannot both
-        // pass the duplicate check or the card limit. Other exams are not blocked.
+        // Locking the deck row makes adds to one deck take turns, also from different exams on
+        // it, so two imports cannot both pass the duplicate check or the card limit.
         const locked = await tx.$queryRaw<unknown[]>`
-          SELECT id FROM "Exam" WHERE id = ${examId} FOR UPDATE`;
+          SELECT id FROM "Deck" WHERE id = ${deckId} FOR NO KEY UPDATE`;
         if (locked.length === 0) return null;
 
         const existing = await tx.card.findMany({
-          where: { examId },
+          where: { deckId },
           select: { front: true, back: true },
         });
         const cards = pick(existing);
         if (cards.length === 0) return 0;
         // The rows share one createdAt; Prisma generates their cuids in increasing order, so
-        // listByExam (createdAt, then id) keeps the order of the file.
+        // listByDeck (createdAt, then id) keeps the order of the file.
         const { count } = await tx.card.createMany({
-          data: cards.map(({ front, back }) => ({ front, back, examId })),
+          data: cards.map(({ front, back }) => ({ front, back, deckId })),
         });
         return count;
       }),
 
-    update: (examId, cardId, data) =>
-      nullOn(RECORD_NOT_FOUND, prisma.card.update({ where: { id: cardId, examId }, data })),
+    update: (deckId, cardId, data) =>
+      nullOn(RECORD_NOT_FOUND, prisma.card.update({ where: { id: cardId, deckId }, data })),
 
-    delete: async (examId, cardId) => {
-      const { count } = await prisma.card.deleteMany({ where: { id: cardId, examId } });
+    delete: async (deckId, cardId) => {
+      const { count } = await prisma.card.deleteMany({ where: { id: cardId, deckId } });
       return count > 0;
     },
   };

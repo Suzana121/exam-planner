@@ -20,7 +20,7 @@ export type RecordedReview =
       /** For a duplicate: the grade of the first request. */
       grade: Grade;
     }
-  /** The review id was already used for another card. */
+  /** The review id was already used for another card, or for this card in another exam. */
   | { status: 'conflict' };
 
 /** How many answers an exam got on one day. */
@@ -37,9 +37,9 @@ export interface ProgressRepository {
    */
   answersByDay(examIds: string[], from: CalendarDay): Promise<ExamDayAnswers[]>;
   /**
-   * In one transaction, with the card locked: unless `reviewId` was seen before, computes the
+   * In one transaction, with the exam locked: unless `reviewId` was seen before, computes the
    * card's next progress with `next` (given its current progress, or null for a new card),
-   * stores it, and appends the review. Returns null when the card is not in this exam.
+   * stores it, and appends the review. Returns null when the card is not in the exam's deck.
    */
   recordReview(
     input: ReviewInput,

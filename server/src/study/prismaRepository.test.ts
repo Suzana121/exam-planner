@@ -43,14 +43,33 @@ describe.skipIf(!url)('Prisma progress repository', () => {
   });
 
   afterAll(async () => {
-    await prisma?.user.deleteMany({ where: { email: `study-${run}@example.com` } });
+    await prisma?.user.deleteMany({ where: { email: { startsWith: `study-${run}` } } });
     await prisma?.$disconnect();
   });
 
   async function examWithCard() {
     const exam = await exams.create({ ownerId, title: 't', examDate, dailyMinutes: 15 });
-    const card = (await cards.create(exam.id, { front: 'a', back: '1' }))!;
-    return { examId: exam.id, cardId: card.id };
+    const card = (await cards.create(exam.deckId, { front: 'a', back: '1' }))!;
+    return { examId: exam.id, deckId: exam.deckId, cardId: card.id };
+  }
+
+  /** A second learner's exam on the same deck. */
+  async function sharedExam(deckId: string) {
+    const learner = await prisma.user.create({
+      data: {
+        email: `study-${run}-${randomUUID()}@example.com`,
+        passwordHash: 'h',
+        displayName: 'b',
+      },
+    });
+    const exam = await exams.create({
+      ownerId: learner.id,
+      title: 't',
+      examDate,
+      dailyMinutes: 15,
+      deckId,
+    });
+    return { examId: exam.id, learnerId: learner.id };
   }
 
   const review = (ids: { examId: string; cardId: string }, grade: Grade, reviewId = randomUUID()) =>
@@ -114,11 +133,51 @@ describe.skipIf(!url)('Prisma progress repository', () => {
     expect(await progress.listByExam(other.examId)).toEqual([]);
   });
 
+  it('keeps separate progress for two exams on one deck', async () => {
+    const mine = await examWithCard();
+    const theirs = await sharedExam(mine.deckId);
+    const other = { examId: theirs.examId, cardId: mine.cardId };
+
+    await review(mine, 'GOOD');
+    await review(other, 'AGAIN');
+    await review(other, 'AGAIN');
+
+    expect((await progress.listByExam(mine.examId)).map((p) => [p.lastGrade, p.reps])).toEqual([
+      ['GOOD', 1],
+    ]);
+    expect((await progress.listByExam(theirs.examId)).map((p) => p.lastGrade)).toEqual(['AGAIN']);
+    const both = await progress.listByExams([mine.examId, theirs.examId]);
+    expect(both.get(mine.examId)?.[0]?.lastGrade).toBe('GOOD');
+    expect(both.get(theirs.examId)?.[0]?.lastGrade).toBe('AGAIN');
+  });
+
+  it('answers conflict for a review id already used for the same card in another exam', async () => {
+    const mine = await examWithCard();
+    const theirs = await sharedExam(mine.deckId);
+    const reviewId = randomUUID();
+    await review(mine, 'GOOD', reviewId);
+
+    expect(await review({ examId: theirs.examId, cardId: mine.cardId }, 'GOOD', reviewId)).toEqual({
+      status: 'conflict',
+    });
+    expect(await progress.listByExam(theirs.examId)).toEqual([]);
+  });
+
+  it('records answers to a shared card from two exams at the same moment', async () => {
+    const mine = await examWithCard();
+    const theirs = await sharedExam(mine.deckId);
+    const other = { examId: theirs.examId, cardId: mine.cardId };
+
+    const results = await Promise.all([review(mine, 'GOOD'), review(other, 'GOOD')]);
+
+    expect(results.map((r) => r?.status)).toEqual(['recorded', 'recorded']);
+  });
+
   it('removes the progress with its card', async () => {
     const ids = await examWithCard();
     await review(ids, 'AGAIN');
 
-    await cards.delete(ids.examId, ids.cardId);
+    await cards.delete(ids.deckId, ids.cardId);
 
     expect(await progress.listByExam(ids.examId)).toEqual([]);
   });

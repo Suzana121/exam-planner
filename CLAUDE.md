@@ -40,7 +40,9 @@ open the Browser pane with `preview_start` using the `exam-planner` config in `.
 ## Data model decisions
 
 - An exam belongs to its learner (`Exam.ownerId`), even when a guardian created it for a child.
-  Card progress (`CardState`, `Review`) therefore needs no user id.
+  Card progress (`CardState`, `Review`) therefore needs no user id: it is keyed by exam.
+- Cards belong to a `Deck` (the material), not to the exam (the learner's plan over a deck).
+  See stage 7a.
 - A child profile is a `User` with `parentId`; there is no separate role column to keep in sync.
 
 ## Exams, cards and import (stage 3)
@@ -51,16 +53,17 @@ open the Browser pane with `preview_start` using the `exam-planner` config in `.
   `services.study.today()` (built from `APP_TIMEZONE`, default `Asia/Jerusalem`); route tests fix
   it at `TEST_TODAY`. The scheduler takes `today: CalendarDay` as an argument.
 - **Repositories** (`server/src/exams/repository.ts`, Prisma + in-memory in `test/services.ts`):
-  domain types never carry a `Date` for a day. `ExamRepository`: `listByOwner` (nearest first,
-  with `cardCount`), `findById`, `create`, `update`, `delete`. `CardRepository`: `listByExam`
-  (oldest first: `createdAt`, then `id`), `count`, `create`, `addMany(examId, pick)` (locks the
-  exam row, hands `pick` the current cards, inserts what it returns in one transaction),
-  `update`/`delete` scoped by `examId`. To read an exam's cards: `cards.listByExam(exam.id)`
-  after `access.exam(user, id)`.
+  domain types never carry a `Date` for a day. `ExamRepository`: `listByOwners` (nearest first,
+  with `cardCount`), `findById`, `create`, `update`, `delete`. `CardRepository` (by deck since
+  7a): `listByDeck` (oldest first: `createdAt`, then `id`), `count`, `create`,
+  `addMany(deckId, pick)` (locks the deck row, hands `pick` the current cards, inserts what it
+  returns in one transaction), `update`/`delete` scoped by `deckId`. To read an exam's cards:
+  `cards.listByDeck(exam.deckId)` after `access.exam(user, id)`; to change them,
+  `requireDeckAccess` + `deckExamOf(res)`.
 - **Access** (`exams/access.ts`): an exam is managed by its owner or the owner's guardian;
   everyone else gets 404. `access.learnerId(user, requested?)` resolves whose exams a request
   is about. API: `/api/exams[?learnerId]`, `/api/exams/:id`, `/api/exams/:examId/cards[/:cardId]`,
-  `POST /api/exams/:examId/cards/import[?dryRun=true]`. Limits: 5,000 cards per exam, 2,000 rows
+  `POST /api/exams/:examId/cards/import[?dryRun=true]`. Limits: 5,000 cards per deck, 2,000 rows
   and 1 MB per import.
 - **Import:** pure parsing in `exams/import/` (`text.ts`, `spreadsheet.ts`, `plan.ts`). The import
   router is mounted in `createApp` before the global 10 kB JSON parser, because it parses its
@@ -112,12 +115,13 @@ open the Browser pane with `preview_start` using the `exam-planner` config in `.
   at `examDate − 2`; final window `examDate − 2 … − 1`; 20 s per new card, 10 s per review.
   Phases: `learning`, `finalReview`, `examDay` (optional last look, half the daily time, nothing
   rescheduled), `over` (nothing planned, new answers get 409).
-- **Persistence:** `CardState` (+`examId`, `lastGrade`, `lastReviewedOn`, index `[examId]`) and
-  `Review` (`id` = the client's reviewId, +`examId`, `reviewedOn` day, index `[examId, reviewedOn]`
-  for stage 6 activity). `ProgressRepository` (`study/`): `listByExam`, `recordReview(input, next)`
-  locks the card row, replays a known reviewId (`duplicate`, or `conflict` if it was another
-  card's), else computes `next` and writes state + review in one transaction. Throwing in `next`
-  rolls back.
+- **Persistence:** `CardState` (key `[examId, cardId]` since 7a, `lastGrade`, `lastReviewedOn`)
+  and `Review` (`id` = the client's reviewId, +`examId`, `reviewedOn` day, index
+  `[examId, reviewedOn]` for stage 6 activity). `ProgressRepository` (`study/`): `listByExam`,
+  `recordReview(input, next)` locks the exam row (joined to the card, so a card outside the
+  exam's deck is null), replays a known reviewId (`duplicate` only for the same card and exam,
+  else `conflict`), else computes `next` and writes state + review in one transaction. Throwing
+  in `next` rolls back.
 - **Access:** session and progress: owner or guardian (`access.exam`). Answers: the learner only
   (`access.learnerExam`, 403 for the guardian): reviews come from the learner's active profile.
 - **API** (all under `/api/exams/:examId`):
@@ -308,6 +312,33 @@ No AI or model: rule-based detection plus highlighting by hand. The file is neve
   Home's week chart.
 - **Not done:** after leaving from a page's own link with work unsaved, the extra history entry
   stays, so going back returns to that page (it loads fresh).
+
+## Decks and exams (stage 7a)
+
+- **Model:** `Deck { ownerId (the author), title, subject?, cards, exams }`. `Card.deckId`
+  (Cascade). `Exam.deckId` (`onDelete: Restrict`); `Exam.title` is what the API shows. API paths
+  and shapes did not change, and the client did not either.
+- **In 7a every deck made by the API is personal:** `exams.create(data)` makes exam + deck in
+  one nested create (owner = the learner, title = the exam's). `exams.create({ ...data, deckId })`
+  puts the exam on an existing deck; no route passes it yet (7d), tests use it to share a deck.
+  `exams.delete` deletes the exam, then its deck if no other exam uses it.
+- **Title:** `Exam.title` is the one the API shows. `Deck.title` is set only when the deck is
+  created; renaming an exam does not touch it (7d revisits this). `update` is one `exam.update`.
+- **Domain `Exam`** carries `deckId` and `deckOwnerId`. `findById` and `listByOwners` read the
+  deck with `relationLoadStrategy: 'join'` (generator preview feature `relationJoins`): one SQL
+  query, where Prisma's default sends a second one for the include.
+  `access.deck(viewer, examId)` = may manage the exam and the deck's author (403 otherwise);
+  card reads call `access.exam`. Card writes, import and document analyze go through the
+  middleware `requireDeckAccess(access)` and read the exam with `deckExamOf(res)`, both in
+  `exams/access.ts` (`res.locals.deckExam` is typed next to `auth` in `auth/session.ts`); for
+  uploads it runs before the body is read.
+- **Locks** (`FOR NO KEY UPDATE`, which does not block inserts that reference the row): answers
+  lock the exam (`OF e`; learners sharing a card never wait on each other); imports lock the deck
+  (`MAX_CARDS_PER_DECK`, 5,000, and dedupe are per deck, across its exams).
+- **Index:** `Card @@index([deckId, createdAt, id])` serves `listByDeck`'s order and covers the
+  foreign key (migration `20261225130000_card_deck_order_index`).
+- **Migration** `20261225120000_deck_exam_split` was written by hand: each exam got a deck with
+  the exam's own id, so `Card.deckId` = the old `Card.examId`. Rehearsed on a copy first.
 
 ## Roadmap
 

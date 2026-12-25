@@ -1,4 +1,5 @@
 import type { CookieOptions, RequestHandler, Response } from 'express';
+import type { Exam } from '../exams/repository.js';
 import { AppError } from '../http/errors.js';
 import { familyIdOf, isChild, type User, type UserRepository } from '../users/repository.js';
 import type { TokenService } from './tokens.js';
@@ -18,6 +19,8 @@ declare global {
   namespace Express {
     interface Locals {
       auth?: AuthContext;
+      /** The exam whose cards may be changed. Set by `requireDeckAccess`. */
+      deckExam?: Exam;
     }
   }
 }

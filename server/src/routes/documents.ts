@@ -4,10 +4,10 @@ import { authOf } from '../auth/session.js';
 import { detectCards } from '../exams/import/documents/detect.js';
 import { extractDocument, MAX_DOCUMENT_MB } from '../exams/import/documents/index.js';
 import type { DocumentReader } from '../exams/import/documents/worker.js';
+import { deckExamOf, requireDeckAccess, type ExamAccess } from '../exams/access.js';
 import { MAX_IMPORT_ROWS } from '../exams/import/plan.js';
 import type { CardRepository } from '../exams/repository.js';
 import * as schemas from '../exams/schemas.js';
-import type { ExamAccess } from '../exams/access.js';
 import { AppError } from '../http/errors.js';
 import { singleFileUpload } from '../http/upload.js';
 import { validate } from '../http/validate.js';
@@ -54,10 +54,7 @@ export function documentsRouter({
     '/analyze',
     validate({ params: schemas.examParams }),
     // Access first, so nobody makes the server read an upload for an exam they cannot open.
-    async (req, res, next) => {
-      await access.exam(authOf(res).user, req.params.examId);
-      next();
-    },
+    requireDeckAccess(access),
     limitAnalyses,
     (req, res, next) => {
       if (!req.is('multipart/form-data')) {
@@ -68,17 +65,17 @@ export function documentsRouter({
     },
     async (req, res) => {
       if (!req.file) throw new AppError(400, 'לא נבחר קובץ. בחרו קובץ PDF או Word ונסו שוב.');
-      // The exam's cards are only needed for dedupe, so they load while the file is read.
+      // The deck's cards are only needed for dedupe, so they load while the file is read.
       const [{ blocks, warnings }, existing] = await Promise.all([
         extractDocument(req.file.buffer, req.file.originalname, reader),
-        cards.listByExam(req.params.examId),
+        cards.listByDeck(deckExamOf(res).deckId),
       ]);
       const detection = detectCards(blocks, existing);
-      if (detection.alreadyInExam > 0) {
+      if (detection.alreadyInDeck > 0) {
         warnings.push(
-          detection.alreadyInExam === 1
+          detection.alreadyInDeck === 1
             ? 'הגדרה אחת כבר קיימת במבחן, ולכן לא הוצעה שוב.'
-            : `${detection.alreadyInExam} הגדרות כבר קיימות במבחן, ולכן לא הוצעו שוב.`,
+            : `${detection.alreadyInDeck} הגדרות כבר קיימות במבחן, ולכן לא הוצעו שוב.`,
         );
       }
       if (detection.cut) {

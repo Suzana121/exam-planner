@@ -32,8 +32,8 @@ export interface Suggestion {
 
 export interface Detection {
   suggestions: Suggestion[];
-  /** Pairs left out because the exam already has exactly that card. */
-  alreadyInExam: number;
+  /** Pairs left out because the deck already has exactly that card. */
+  alreadyInDeck: number;
   /** More than MAX_IMPORT_ROWS were found; the rest were left out. */
   cut: boolean;
 }
@@ -512,7 +512,7 @@ export function detectCards(blocks: Block[], existing: CardText[]): Detection {
   const inExam = new Set(existing.map(cardKey));
   const seenFronts = new Set<string>();
   const suggestions: Suggestion[] = [];
-  let alreadyInExam = 0;
+  let alreadyInDeck = 0;
   let cut = false;
   /** The level of the open glossary heading, or null outside one. */
   let glossaryLevel: number | null = null;
@@ -521,7 +521,7 @@ export function detectCards(blocks: Block[], existing: CardText[]): Detection {
 
   const add = (found: Pair, block: Block) => {
     if (inExam.has(cardKey(found))) {
-      alreadyInExam++;
+      alreadyInDeck++;
       return;
     }
     const key = normalizedFront(found.front);
@@ -591,7 +591,7 @@ export function detectCards(blocks: Block[], existing: CardText[]): Detection {
   suggestions.sort((a, b) => blockOrder(a.blockId) - blockOrder(b.blockId));
   suggestions.forEach((s, i) => (s.id = `s${i + 1}`));
 
-  return { suggestions, alreadyInExam, cut };
+  return { suggestions, alreadyInDeck, cut };
 }
 
 const blockOrder = (id: string) => Number(id.slice(1));

@@ -53,9 +53,12 @@ export function createInMemoryUserRepository(): UserRepository {
 
 /** Same contracts as the Prisma repositories, kept in Maps that share one card store. */
 export function createInMemoryStudyRepositories(): Omit<StudyServices, 'today'> {
-  const exams = new Map<string, Exam>();
+  type StoredExam = Omit<Exam, 'deckOwnerId'>;
+  const exams = new Map<string, StoredExam>();
+  const decks = new Map<string, { id: string; ownerId: string; title: string }>();
   const cards = new Map<string, Card>();
-  const states = new Map<string, CardProgress>();
+  /** Progress by exam, then by card, as the (examId, cardId) primary key. */
+  const states = new Map<string, Map<string, CardProgress>>();
   const reviews = new Map<
     string,
     { cardId: string; examId: string; grade: Grade; reviewedOn: CalendarDay }
@@ -63,13 +66,23 @@ export function createInMemoryStudyRepositories(): Omit<StudyServices, 'today'> 
   let clock = Date.now();
   // Strictly increasing, so "oldest first" is deterministic within one test.
   const tick = () => new Date(clock++);
+  /** As Prisma returns it: with the deck owner joined in. */
+  const toExam = (exam: StoredExam): Exam => ({
+    ...exam,
+    deckOwnerId: decks.get(exam.deckId)!.ownerId,
+  });
 
-  const cardsOf = (examId: string) =>
+  const cardsOf = (deckId: string) =>
     [...cards.values()]
-      .filter((card) => card.examId === examId)
+      .filter((card) => card.deckId === deckId)
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
-  const statesOf = (examId: string) => cardsOf(examId).flatMap((card) => states.get(card.id) ?? []);
+  const statesOf = (examId: string) => {
+    const exam = exams.get(examId);
+    if (!exam) return [];
+    const byCard = states.get(examId);
+    return cardsOf(exam.deckId).flatMap((card) => byCard?.get(card.id) ?? []);
+  };
 
   /** The exams of these learners, each learner's nearest first (as Prisma orders them). */
   const examsOf = (ownerIds: string[]) =>
@@ -79,12 +92,12 @@ export function createInMemoryStudyRepositories(): Omit<StudyServices, 'today'> 
         (a, b) =>
           a.examDate.localeCompare(b.examDate) || a.createdAt.getTime() - b.createdAt.getTime(),
       )
-      .map((exam) => ({ ...exam, cardCount: cardsOf(exam.id).length }));
+      .map((exam) => ({ ...toExam(exam), cardCount: cardsOf(exam.deckId).length }));
 
-  function insertCards(examId: string, texts: CardText[]): Card[] {
+  function insertCards(deckId: string, texts: CardText[]): Card[] {
     const created = texts.map(({ front, back }) => ({
       id: randomUUID(),
-      examId,
+      deckId,
       front,
       back,
       createdAt: tick(),
@@ -93,52 +106,70 @@ export function createInMemoryStudyRepositories(): Omit<StudyServices, 'today'> 
     return created;
   }
 
+  /** Removes progress and reviews that match, as the database cascades do. */
+  function dropProgress(match: (row: { examId: string; cardId: string }) => boolean) {
+    for (const [examId, byCard] of states) {
+      for (const cardId of byCard.keys()) if (match({ examId, cardId })) byCard.delete(cardId);
+    }
+    for (const [reviewId, review] of reviews) if (match(review)) reviews.delete(reviewId);
+  }
+
   const examRepository: ExamRepository = {
     listByOwners: async (ownerIds) => examsOf(ownerIds),
-    findById: async (id) => exams.get(id) ?? null,
-    create: async (data) => {
-      const exam: Exam = { id: randomUUID(), createdAt: tick(), ...data };
+    findById: async (id) => {
+      const exam = exams.get(id);
+      return exam ? toExam(exam) : null;
+    },
+    create: async ({ deckId, ...data }) => {
+      if (deckId === undefined) {
+        deckId = randomUUID();
+        decks.set(deckId, { id: deckId, ownerId: data.ownerId, title: data.title });
+      } else if (!decks.has(deckId)) {
+        throw new Error(`No deck ${deckId}`);
+      }
+      const exam: StoredExam = { id: randomUUID(), deckId, createdAt: tick(), ...data };
       exams.set(exam.id, exam);
-      return exam;
+      return toExam(exam);
     },
     update: async (id, data) => {
       const exam = exams.get(id);
       if (!exam) return null;
       const updated = { ...exam, ...data };
       exams.set(id, updated);
-      return updated;
+      return toExam(updated);
     },
     delete: async (id) => {
-      for (const card of cardsOf(id)) {
-        states.delete(card.id);
-        cards.delete(card.id);
+      const exam = exams.get(id);
+      if (!exam) return false;
+      dropProgress((row) => row.examId === id);
+      exams.delete(id);
+      if (![...exams.values()].some((other) => other.deckId === exam.deckId)) {
+        for (const card of cardsOf(exam.deckId)) cards.delete(card.id);
+        decks.delete(exam.deckId);
       }
-      for (const [reviewId, review] of reviews) if (review.examId === id) reviews.delete(reviewId);
-      return exams.delete(id);
+      return true;
     },
   };
 
   const cardRepository: CardRepository = {
-    listByExam: async (examId) => cardsOf(examId),
-    count: async (examId) => cardsOf(examId).length,
-    create: async (examId, text) => (exams.has(examId) ? insertCards(examId, [text])[0]! : null),
-    addMany: async (examId, pick) => {
-      if (!exams.has(examId)) return null;
+    listByDeck: async (deckId) => cardsOf(deckId),
+    count: async (deckId) => cardsOf(deckId).length,
+    create: async (deckId, text) => (decks.has(deckId) ? insertCards(deckId, [text])[0]! : null),
+    addMany: async (deckId, pick) => {
+      if (!decks.has(deckId)) return null;
       // Pick first, so a picker that throws leaves nothing behind, as a rolled-back transaction.
-      return insertCards(examId, pick(cardsOf(examId))).length;
+      return insertCards(deckId, pick(cardsOf(deckId))).length;
     },
-    update: async (examId, cardId, data) => {
+    update: async (deckId, cardId, data) => {
       const card = cards.get(cardId);
-      if (card?.examId !== examId) return null;
+      if (card?.deckId !== deckId) return null;
       const updated = { ...card, ...data };
       cards.set(cardId, updated);
       return updated;
     },
-    delete: async (examId, cardId) => {
-      if (cards.get(cardId)?.examId !== examId) return false;
-      states.delete(cardId);
-      for (const [reviewId, review] of reviews)
-        if (review.cardId === cardId) reviews.delete(reviewId);
+    delete: async (deckId, cardId) => {
+      if (cards.get(cardId)?.deckId !== deckId) return false;
+      dropProgress((row) => row.cardId === cardId);
       return cards.delete(cardId);
     },
   };
@@ -161,16 +192,19 @@ export function createInMemoryStudyRepositories(): Omit<StudyServices, 'today'> 
       return [...counts.values()];
     },
     recordReview: async ({ examId, cardId, reviewId, grade, reviewedOn }, next) => {
-      if (cards.get(cardId)?.examId !== examId) return null;
+      const exam = exams.get(examId);
+      if (!exam || cards.get(cardId)?.deckId !== exam.deckId) return null;
+      const byCard = states.get(examId) ?? new Map<string, CardProgress>();
       const seen = reviews.get(reviewId);
       if (seen) {
-        return seen.cardId === cardId
-          ? { status: 'duplicate', progress: states.get(cardId)!, grade: seen.grade }
+        return seen.cardId === cardId && seen.examId === examId
+          ? { status: 'duplicate', progress: byCard.get(cardId)!, grade: seen.grade }
           : { status: 'conflict' };
       }
       // Compute first, so a `next` that throws leaves nothing behind, as a rolled-back transaction.
-      const progress = next(states.get(cardId) ?? null);
-      states.set(cardId, progress);
+      const progress = next(byCard.get(cardId) ?? null);
+      byCard.set(cardId, progress);
+      states.set(examId, byCard);
       reviews.set(reviewId, { cardId, examId, grade, reviewedOn });
       return { status: 'recorded', progress, grade };
     },

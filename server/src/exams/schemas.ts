@@ -7,7 +7,7 @@ export const TITLE_MAX = 100;
 export const CARD_TEXT_MAX = 500;
 export const DAILY_MINUTES = { min: 5, max: 60 } as const;
 /** Keeps one exam's daily plan and its import checks fast. */
-export const MAX_CARDS_PER_EXAM = 5_000;
+export const MAX_CARDS_PER_DECK = 5_000;
 export const EXAM_FULL = 'במבחן הזה כבר יש את המספר המרבי של כרטיסיות. מחקו כמה כדי להוסיף חדשות.';
 
 const NO_CHANGES = 'לא נשלח שום שינוי. ערכו שדה ונסו שוב.';
