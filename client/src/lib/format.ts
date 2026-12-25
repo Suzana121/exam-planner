@@ -156,3 +156,19 @@ const monthDay = new Intl.DateTimeFormat('he-IL', {
 
 /** "21 בינואר": an exam's date on a card, where the year goes without saying. */
 export const monthDayOf = (day: string) => monthDay.format(asUtcDate(day));
+
+const instantDate = new Intl.DateTimeFormat('he-IL', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
+/** "12 בדצמבר 2026" for an instant (an ISO string), on this device's calendar. */
+export const instantDateText = (iso: string) => instantDate.format(new Date(iso));
+
+export const studentsText = (count: number) =>
+  counted(count, {
+    zero: 'עוד אין תלמידים',
+    one: 'תלמיד אחד',
+    many: (n) => `${n} תלמידים`,
+  });

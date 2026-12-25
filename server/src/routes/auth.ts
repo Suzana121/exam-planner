@@ -1,11 +1,11 @@
 import { Router, type RequestHandler, type Response } from 'express';
-import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import type { PasswordHasher } from '../auth/passwords.js';
 import * as fields from '../auth/schemas.js';
 import { authOf, type SessionCookie } from '../auth/session.js';
 import type { TokenService } from '../auth/tokens.js';
 import { AppError } from '../http/errors.js';
+import { failureLimiter, type RateLimitOptions } from '../http/rateLimit.js';
 import { validate } from '../http/validate.js';
 import {
   familyIdOf,
@@ -16,18 +16,13 @@ import {
   type UserRepository,
 } from '../users/repository.js';
 
-export interface RateLimitOptions {
-  windowMs: number;
-  /** Failed attempts allowed per IP in the window. Successful ones do not count. */
-  limit: number;
-}
-
 /** What the outside world provides for accounts and sessions. */
 export interface AuthServices {
   users: UserRepository;
   passwords: PasswordHasher;
   tokens: TokenService;
   cookie: SessionCookie;
+  /** Failed attempts per IP (sign-in, sign-up) and per family (profile switch). */
   rateLimit: RateLimitOptions;
 }
 
@@ -55,29 +50,18 @@ const loginBody = z.object({ email: fields.email, password: fields.secret });
 const switchBody = z.object({ userId: fields.userId, secret: fields.secret });
 
 const WRONG_LOGIN = 'המייל או הסיסמה לא נכונים. בדקו אותם ונסו שוב.';
-const TOO_MANY_TRIES = 'היו יותר מדי ניסיונות. חכו רבע שעה ונסו שוב.';
 
 export function authRouter(deps: AuthDeps): Router {
   const { users, passwords, tokens, cookie, authenticate } = deps;
   const router = Router();
 
-  const limiterOptions = {
-    ...deps.rateLimit,
-    skipSuccessfulRequests: true,
-    standardHeaders: 'draft-8',
-    legacyHeaders: false,
-    message: { error: TOO_MANY_TRIES },
-  } as const;
   /** Failed sign-ins and sign-ups, per IP. */
-  const limitSignInFailures = rateLimit(limiterOptions);
+  const limitSignInFailures = failureLimiter({ ...deps.rateLimit, key: 'ip' });
   /**
-   * Wrong PINs and passwords on profile switch, per family. A home network puts every family
-   * device behind one IP, so a child guessing a PIN must not lock the guardian out of /login.
+   * Wrong PINs and passwords on profile switch, per family, so a child guessing a PIN does not
+   * lock the guardian out of /login.
    */
-  const limitSwitchFailures = rateLimit({
-    ...limiterOptions,
-    keyGenerator: (_req, res) => authOf(res).familyId,
-  });
+  const limitSwitchFailures = failureLimiter({ ...deps.rateLimit, key: 'family' });
 
   async function describeSession(user: User): Promise<SessionBody> {
     const family = await users.listFamily(familyIdOf(user));

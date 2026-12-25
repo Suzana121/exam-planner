@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useOwnExams } from '../shell/AppShell';
 import { createExam, getExam, LIMITS, updateExam, type Exam, type ExamInput } from '../api/exams';
 import { useSession } from '../auth/AuthContext';
@@ -6,6 +6,7 @@ import { Field } from '../components/Field';
 import { FormError } from '../components/FormError';
 import { PageStatus } from '../components/PageStatus';
 import { textOf, useFormAction } from '../hooks/useFormAction';
+import { useLearnerParam } from '../hooks/useLearnerParam';
 import { useLoad } from '../hooks/useLoad';
 import { localToday } from '../lib/format';
 import { examPath, examsListPath } from '../lib/paths';
@@ -15,17 +16,15 @@ const KEEP = ['title', 'examDate', 'dailyMinutes'];
 
 /** /exams/new: a new exam for the active profile, or for a child (`?learner=<id>`). */
 export function NewExam() {
-  const { user, profiles } = useSession();
-  const [params] = useSearchParams();
-  const child = user.isChild
-    ? undefined
-    : profiles.find((p) => p.isChild && p.id === params.get('learner'));
+  const { user } = useSession();
+  const { learner, isSelf } = useLearnerParam();
+  const learnerId = isSelf ? undefined : learner.id;
 
   return (
     <ExamFormPage
-      title={child ? `מבחן חדש ל${child.displayName}` : 'מבחן חדש'}
-      backTo={examsListPath(child?.id ?? user.id, user.id)}
-      save={async (input) => (await createExam({ ...input, learnerId: child?.id })).exam}
+      title={isSelf ? 'מבחן חדש' : `מבחן חדש ל${learner.displayName}`}
+      backTo={examsListPath(learner.id, user.id)}
+      save={async (input) => (await createExam({ ...input, learnerId })).exam}
     />
   );
 }

@@ -1,7 +1,8 @@
 import type { RequestHandler, Response } from 'express';
 import { authOf } from '../auth/session.js';
 import { AppError } from '../http/errors.js';
-import { isChild, type User, type UserRepository } from '../users/repository.js';
+import type { LearnerAccess } from '../users/access.js';
+import type { User } from '../users/repository.js';
 import type { Exam, ExamRepository } from './repository.js';
 
 // "Not found" also for exams that exist but belong to someone else, so ids reveal nothing.
@@ -9,35 +10,22 @@ export const EXAM_NOT_FOUND = 'המבחן הזה לא נמצא. חזרו לרש�
 export const CARD_NOT_FOUND = 'הכרטיסייה הזאת לא נמצאה. רעננו את הדף כדי לראות את הרשימה העדכנית.';
 const NOT_THE_LEARNER =
   'רק מי שלומד למבחן יכול לענות על הכרטיסיות שלו. עברו לפרופיל של הלומד ונסו שוב.';
-const LEARNER_NOT_FOUND = 'הפרופיל הזה לא נמצא. בחרו פרופיל מהמשפחה שלכם.';
 const NOT_THE_AUTHOR =
   'את הכרטיסיות במבחן הזה כתב מישהו אחר, ולכן אי אפשר לשנות אותן מכאן. אפשר לתרגל אותן כרגיל.';
 
-/**
- * Who may see and change a learner's exams: the learner, and the learner's guardian.
- * A child never reaches a sibling's exams; a guardian never reaches another family's.
- */
+/** Who may see and change a learner's exams: whoever may act for the learner. */
 export function createExamAccess({
   exams,
-  users,
+  learners,
 }: {
   exams: ExamRepository;
-  users: UserRepository;
+  learners: LearnerAccess;
 }) {
-  async function canManage(viewer: User, learnerId: string): Promise<boolean> {
-    if (learnerId === viewer.id) return true;
-    if (isChild(viewer)) return false;
-    const learner = await users.findById(learnerId);
-    return learner?.parentId === viewer.id;
-  }
+  const { canManage, learnerId } = learners;
 
   return {
     /** The learner whose exams a request is about: the viewer, unless they name their child. */
-    async learnerId(viewer: User, requested: string | undefined): Promise<string> {
-      const learnerId = requested ?? viewer.id;
-      if (!(await canManage(viewer, learnerId))) throw new AppError(404, LEARNER_NOT_FOUND);
-      return learnerId;
-    },
+    learnerId,
 
     /** The exam, if the viewer may manage it. */
     async exam(viewer: User, examId: string): Promise<Exam> {

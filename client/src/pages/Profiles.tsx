@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { Profile } from '../api/auth';
 import { useSession } from '../auth/AuthContext';
+import { useReturnPath } from '../auth/returnPath';
 import { Masthead } from '../components/Masthead';
 import { UnlockDialog } from '../components/UnlockDialog';
 
@@ -9,10 +10,12 @@ import { UnlockDialog } from '../components/UnlockDialog';
 export function Profiles() {
   const { user, profiles } = useSession();
   const navigate = useNavigate();
+  // Right after sign-in, the page that sent the visitor there (a classroom link, for one).
+  const next = useReturnPath() ?? '/';
   const [unlocking, setUnlocking] = useState<Profile | null>(null);
 
   function choose(profile: Profile) {
-    if (profile.id === user.id) navigate('/');
+    if (profile.id === user.id) navigate(next);
     else setUnlocking(profile);
   }
 
@@ -46,7 +49,7 @@ export function Profiles() {
       {unlocking ? (
         <UnlockDialog
           profile={unlocking}
-          onUnlocked={() => navigate('/')}
+          onUnlocked={() => navigate(next)}
           onClose={() => setUnlocking(null)}
         />
       ) : null}

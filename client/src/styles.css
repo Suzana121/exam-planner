@@ -2525,14 +2525,14 @@ mark {
   }
 }
 
-.child-list {
-  gap: 0;
+/* Rows divided by lines, text at the start and actions at the end: the children, a
+   classroom's students. */
+.row-list {
   margin: 0;
-  padding-block: 0.5rem;
   list-style: none;
 }
 
-.child-row {
+.row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2542,8 +2542,13 @@ mark {
   border-bottom: 1px solid var(--line);
 }
 
-.child-row:last-child {
+.row:last-child {
   border-bottom: 0;
+}
+
+.child-list {
+  gap: 0;
+  padding-block: 0.5rem;
 }
 
 .child-name {
@@ -2992,6 +2997,259 @@ h3.doc-content {
   }
 }
 
+/* ---- Classrooms (stage 7c) ---- */
+
+/* A section title with its action at the far end ("כיתה חדשה", "כל הכיתות"). */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+/* The classrooms page: the list in the main column, the join form beside it from 64rem. On
+   phones the form comes first, or last with data-join='last' (a teacher's own view). */
+.class-list-layout {
+  display: grid;
+  gap: 1.75rem;
+  align-items: start;
+}
+
+.class-list-layout[data-join='last'] > .join-panel {
+  order: 1;
+}
+
+@media (min-width: 64rem) {
+  .class-list-layout {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+  }
+
+  .class-list-layout > * {
+    grid-column: 1;
+  }
+
+  .class-list-layout > .join-panel {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    position: sticky;
+    top: 2.5rem;
+  }
+}
+
+.join-form .code-input {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The placeholder is an example, not a code: no shouting, no spacing. */
+.join-form .code-input::placeholder {
+  letter-spacing: 0.06em;
+}
+
+.class-card-head {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.class-card-school,
+.class-school {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.class-school {
+  font-size: 1rem;
+  font-weight: 500;
+  /* Close to the title it belongs to. */
+  margin-block-end: -0.375rem;
+}
+
+.chip[data-tone='quiet'] {
+  background: var(--track);
+  color: var(--ink-soft);
+}
+
+/* One classroom's page (the teacher's view): the code panel beside the students. */
+.class-detail-layout {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 64rem) {
+  .class-detail-layout {
+    grid-template-columns: 22rem minmax(0, 1fr);
+  }
+}
+
+/* The one bold thing on the teacher's page: the code, as if written on a slip to hand out. */
+.join-code {
+  justify-self: stretch;
+  margin: 0;
+  padding: 1.125rem 1rem;
+  border: 2px dashed var(--ink);
+  border-radius: var(--radius-sheet);
+  background: var(--page);
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 2rem + 2vw, 3.25rem);
+  line-height: 1.1;
+  letter-spacing: 0.14em;
+  /* The spacing trails the last letter; this keeps the code centred. */
+  text-indent: 0.14em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+  transition:
+    color 160ms ease-out,
+    border-color 160ms ease-out;
+}
+
+.join-code[data-closed] {
+  border-color: var(--field-edge);
+  color: var(--muted);
+}
+
+.copy-button {
+  display: inline-grid;
+}
+
+.copy-label,
+.copy-done {
+  grid-area: 1 / 1;
+  /* Hidden labels leave the button's name too (visibility), and the swap answers the press. */
+  transition:
+    opacity 150ms ease-out,
+    scale 150ms ease-out,
+    visibility 150ms;
+}
+
+/* Whichever label is not showing. */
+.copy-done,
+.copy-button[data-copied] .copy-label {
+  visibility: hidden;
+  opacity: 0;
+  scale: 0.9;
+}
+
+.copy-done {
+  color: var(--ok-on-tint);
+}
+
+.copy-button[data-copied] .copy-done {
+  visibility: visible;
+  opacity: 1;
+  scale: 1;
+}
+
+.copy-button[data-copied] {
+  border-color: var(--ok);
+  background: var(--ok-tint);
+}
+
+.copy-fallback {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* An on/off switch: a native checkbox (role="switch") over the track that shows it. */
+.switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  justify-self: start;
+  min-height: 2.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.switch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.switch input:disabled {
+  cursor: progress;
+}
+
+.switch-track {
+  position: relative;
+  flex: none;
+  width: 2.75rem;
+  height: 1.625rem;
+  border-radius: 999px;
+  background: var(--field-edge);
+  transition: background-color 160ms ease-out;
+}
+
+.switch-track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: calc(1.625rem - 6px);
+  height: calc(1.625rem - 6px);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(22 33 62 / 0.3);
+  transition: inset-inline-start 160ms ease-out;
+}
+
+.switch input:checked + .switch-track {
+  background: var(--ok);
+}
+
+.switch input:checked + .switch-track::after {
+  inset-inline-start: calc(100% - 1.625rem + 3px);
+}
+
+.switch input:focus-visible + .switch-track {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.switch input:disabled + .switch-track {
+  opacity: 0.6;
+}
+
+.code-panel .field-hint {
+  margin-block-start: -0.75rem;
+}
+
+.student-list {
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.student-row {
+  gap: 0.25rem 1rem;
+}
+
+.student-text {
+  display: grid;
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.student-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.student-joined {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 /* ---- Motion only answers an action; with reduced motion, nothing moves ---- */
 
 @media (prefers-reduced-motion: reduce) {
@@ -3006,7 +3264,12 @@ h3.doc-content {
   .grade,
   .practice-fill,
   .draft-card,
-  .doc-mark .link-quiet {
+  .doc-mark .link-quiet,
+  .join-code,
+  .copy-label,
+  .copy-done,
+  .switch-track,
+  .switch-track::after {
     transition: none;
   }
 

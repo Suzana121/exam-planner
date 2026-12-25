@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { register, type AccountType } from '../api/auth';
 import { useAuth } from '../auth/AuthContext';
+import { returnState, useReturnPath } from '../auth/returnPath';
 import { Field } from '../components/Field';
 import { FormError } from '../components/FormError';
 import { Masthead } from '../components/Masthead';
@@ -14,6 +15,8 @@ const CHOOSE_TYPE = 'בחרו סוג חשבון: מה מתאר אתכם הכי �
 
 export function Register() {
   const { setSession } = useAuth();
+  // Passed on, so switching between sign-in and sign-up keeps where to go next.
+  const returnTo = returnState(useReturnPath());
   // Checked here before anything is sent, so this message always shows on the tiles.
   const [typeMissing, setTypeMissing] = useState(false);
 
@@ -87,7 +90,10 @@ export function Register() {
         </form>
 
         <p className="form-switch">
-          כבר יש לך חשבון? <Link to="/login">כניסה</Link>
+          כבר יש לך חשבון? {/* Keeps where to go afterwards (a classroom link, for one). */}
+          <Link to="/login" state={returnTo}>
+            כניסה
+          </Link>
         </p>
       </section>
     </main>

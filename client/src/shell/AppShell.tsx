@@ -16,6 +16,7 @@ import { listExams } from '../api/exams';
 import { useAuth } from '../auth/AuthContext';
 import { FormError } from '../components/FormError';
 import { useLoad, type Load } from '../hooks/useLoad';
+import { useSaving } from '../hooks/useSaving';
 import { ACCOUNT_TYPE_OPTIONS } from '../lib/accountTypes';
 import { daysLeftShortText } from '../lib/format';
 import { examPath, NEW_EXAM_PATH } from '../lib/paths';
@@ -159,7 +160,7 @@ function SignedInShell({ session }: { session: Session }) {
           </main>
 
           {focusMode ? null : (
-            <TabBar session={session} role={role} menu={menu} links={tabLinks(session, focus)} />
+            <TabBar session={session} role={role} menu={menu} links={tabLinks(session)} />
           )}
         </div>
       </LeaveGuardContext>
@@ -252,20 +253,9 @@ function AccountTypeSelect({ current }: { current: AccountType }) {
   const { setSession } = useAuth();
   const id = useId();
   const errorId = `${id}-error`;
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function change(accountType: AccountType) {
-    setSaving(true);
-    setError(null);
-    try {
-      setSession(await updateAccountType(accountType));
-    } catch (err) {
-      setError(messageOf(err));
-    } finally {
-      setSaving(false);
-    }
-  }
+  const [saving, error, change] = useSaving(async (accountType: AccountType) => {
+    setSession(await updateAccountType(accountType));
+  });
 
   return (
     <div className="field account-type">

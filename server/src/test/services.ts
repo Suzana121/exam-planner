@@ -4,6 +4,12 @@ import { createPasswordHasher } from '../auth/passwords.js';
 import { createSessionCookie } from '../auth/session.js';
 import { createTokenService } from '../auth/tokens.js';
 import type { CalendarDay } from '../calendar/day.js';
+import { randomJoinCode } from '../classrooms/joinCode.js';
+import type {
+  Classroom,
+  ClassroomRepository,
+  EnrolledClassroom,
+} from '../classrooms/repository.js';
 import { createDocumentReader } from '../exams/import/documents/worker.js';
 import type { Card, CardRepository, CardText, Exam, ExamRepository } from '../exams/repository.js';
 import type { CardProgress, Grade } from '../scheduler/index.js';
@@ -223,14 +229,161 @@ export function createInMemoryStudyRepositories(): Omit<StudyServices, 'today'> 
 }
 
 /**
+ * Same contract as the Prisma classroom repository. Users come from `users`, so a deleted
+ * learner drops out of every list, as the database cascades do.
+ */
+export function createInMemoryClassroomRepository(users: UserRepository): ClassroomRepository {
+  type Stored = Omit<Classroom, 'teacherName' | 'studentCount'>;
+  const classrooms = new Map<string, Stored>();
+  /** By classroom, then learner, as the (classroomId, learnerId) primary key. */
+  const enrollments = new Map<string, Map<string, Date>>();
+  let clock = Date.now();
+  // Strictly increasing, so "newest first" is deterministic within one test.
+  const tick = () => new Date(clock++);
+  // Kept from the start: these joins happen inside one query in Postgres, so tests that count
+  // repository calls must not see them.
+  const findUser = users.findById;
+
+  /**
+   * A user lookup for one repository call: each user is read once, as one SQL query reads each
+   * row once, however many classrooms share a teacher or a learner.
+   */
+  function usersOnce() {
+    const seen = new Map<string, Promise<User | null>>();
+    return (id: string) => {
+      let user = seen.get(id);
+      if (!user) seen.set(id, (user = findUser(id)));
+      return user;
+    };
+  }
+  type FindUser = ReturnType<typeof usersOnce>;
+
+  /** The learners of a classroom who still exist, with when they joined. */
+  async function membersOf(classroomId: string) {
+    const rows = [...(enrollments.get(classroomId) ?? [])];
+    const learners = await Promise.all(rows.map(([id]) => findUser(id)));
+    return rows.flatMap(([, joinedAt], i) => {
+      const learner = learners[i];
+      return learner ? [{ learner, joinedAt }] : [];
+    });
+  }
+
+  /** Counted from the map; a deleted learner does not count (onDelete: Cascade). */
+  async function countMembers(classroomId: string, find: FindUser) {
+    const ids = [...(enrollments.get(classroomId)?.keys() ?? [])];
+    return (await Promise.all(ids.map(find))).filter(Boolean).length;
+  }
+
+  async function toClassroom(stored: Stored, find = usersOnce()): Promise<Classroom | null> {
+    const [teacher, studentCount] = await Promise.all([
+      find(stored.teacherId),
+      countMembers(stored.id, find),
+    ]);
+    if (!teacher) return null; // gone with its teacher (onDelete: Cascade)
+    return { ...stored, teacherName: teacher.displayName, studentCount };
+  }
+
+  const read = async (stored: Stored | undefined) => (stored ? toClassroom(stored) : null);
+  const all = async (list: Stored[]) => {
+    const find = usersOnce();
+    const found = await Promise.all(list.map((stored) => toClassroom(stored, find)));
+    return found.filter((c): c is Classroom => c !== null);
+  };
+  const codeTaken = (joinCode: string, except?: string) =>
+    [...classrooms.values()].some((c) => c.joinCode === joinCode && c.id !== except);
+
+  return {
+    listTeaching: async (teacherId) =>
+      all(
+        [...classrooms.values()]
+          .filter((c) => c.teacherId === teacherId)
+          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
+      ),
+    countTeaching: async (teacherId) =>
+      [...classrooms.values()].filter((c) => c.teacherId === teacherId).length,
+    listEnrolled: async (learnerId) => {
+      const find = usersOnce();
+      if (!(await find(learnerId))) return [];
+      const list: EnrolledClassroom[] = [];
+      for (const [classroomId, members] of enrollments) {
+        const joinedAt = members.get(learnerId);
+        const stored = classrooms.get(classroomId);
+        const classroom = joinedAt && stored && (await toClassroom(stored, find));
+        if (classroom) list.push({ ...classroom, joinedAt });
+      }
+      return list.sort((a, b) => b.joinedAt.getTime() - a.joinedAt.getTime());
+    },
+    findById: async (id) => read(classrooms.get(id)),
+    findByCode: async (joinCode) =>
+      read([...classrooms.values()].find((c) => c.joinCode === joinCode)),
+    create: async (data) => {
+      if (codeTaken(data.joinCode)) return 'taken';
+      const stored: Stored = { id: randomUUID(), joinOpen: true, createdAt: tick(), ...data };
+      const classroom = await toClassroom(stored);
+      // An unknown teacher is an error, as the foreign key makes it in Postgres.
+      if (!classroom) throw new Error(`No teacher ${data.teacherId}`);
+      classrooms.set(stored.id, stored);
+      return classroom;
+    },
+    update: async (id, data) => {
+      const stored = classrooms.get(id);
+      if (!stored) return null;
+      const updated = { ...stored, ...data };
+      classrooms.set(id, updated);
+      return toClassroom(updated);
+    },
+    setCode: async (id, joinCode) => {
+      const stored = classrooms.get(id);
+      if (!stored) return null;
+      if (codeTaken(joinCode, id)) return 'taken';
+      const updated = { ...stored, joinCode };
+      classrooms.set(id, updated);
+      return toClassroom(updated);
+    },
+    delete: async (id) => {
+      enrollments.delete(id);
+      return classrooms.delete(id);
+    },
+    listStudents: async (classroomId) =>
+      (await membersOf(classroomId))
+        .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime())
+        .map(({ learner, joinedAt }) => ({
+          id: learner.id,
+          displayName: learner.displayName,
+          joinedAt,
+        })),
+    enroll: async (classroomId, learnerId) => {
+      if (!classrooms.has(classroomId) || !(await findUser(learnerId))) return null;
+      const members = enrollments.get(classroomId) ?? new Map<string, Date>();
+      const existing = members.get(learnerId);
+      if (existing) return { joinedAt: existing, alreadyJoined: true };
+      const joinedAt = tick();
+      members.set(learnerId, joinedAt);
+      enrollments.set(classroomId, members);
+      return { joinedAt, alreadyJoined: false };
+    },
+    findEnrollments: async (classroomId, learnerIds) => {
+      const members = enrollments.get(classroomId);
+      return learnerIds.flatMap((learnerId) => {
+        const joinedAt = members?.get(learnerId);
+        return joinedAt ? [{ learnerId, joinedAt }] : [];
+      });
+    },
+    unenroll: async (classroomId, learnerId) =>
+      enrollments.get(classroomId)?.delete(learnerId) ?? false,
+  };
+}
+
+/**
  * Real bcrypt (at its minimum cost) and real JWTs, with users kept in memory.
  * Tests exercise the same code paths as production, minus the database.
  */
 export function createTestServices(overrides: Partial<Services['auth']> = {}): Services {
+  const users = overrides.users ?? createInMemoryUserRepository();
   return {
     health: { pingDatabase: async () => {} },
     auth: {
-      users: createInMemoryUserRepository(),
+      users,
       passwords: createPasswordHasher(4),
       tokens: createTokenService('test-secret-that-is-at-least-32-characters', 3600),
       cookie: createSessionCookie({ secure: false }),
@@ -239,5 +392,14 @@ export function createTestServices(overrides: Partial<Services['auth']> = {}): S
     },
     study: { ...createInMemoryStudyRepositories(), today: () => TEST_TODAY },
     documents: { reader: createDocumentReader(), rateLimit: { windowMs: 60_000, limit: 100 } },
+    classrooms: {
+      classrooms: createInMemoryClassroomRepository(users),
+      randomCode: () => randomJoinCode(),
+      // As in production, so the limit itself is tested.
+      joinRateLimit: {
+        perFamily: { windowMs: 60_000, limit: 10 },
+        perIp: { windowMs: 60_000, limit: 30 },
+      },
+    },
   };
 }

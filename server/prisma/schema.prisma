@@ -29,18 +29,20 @@ enum AccountType {
 /// A learner. A user with a parentId is a child profile managed by that guardian:
 /// it has no email and signs in with a short PIN (stored hashed in passwordHash).
 model User {
-  id           String   @id @default(cuid())
-  email        String?  @unique
+  id           String       @id @default(cuid())
+  email        String?      @unique
   passwordHash String
   displayName  String
   /// Chosen at sign-up; no default, so every create says which type it makes.
   accountType  AccountType
   parentId     String?
-  parent       User?    @relation("Guardianship", fields: [parentId], references: [id], onDelete: Cascade)
-  children     User[]   @relation("Guardianship")
+  parent       User?        @relation("Guardianship", fields: [parentId], references: [id], onDelete: Cascade)
+  children     User[]       @relation("Guardianship")
   exams        Exam[]
   decks        Deck[]
-  createdAt    DateTime @default(now())
+  teaching     Classroom[]  @relation("Teaching")
+  enrollments  Enrollment[]
+  createdAt    DateTime     @default(now())
 
   @@index([parentId])
 }
@@ -132,4 +134,35 @@ model Review {
 
   @@index([examId, reviewedOn])
   @@index([cardId])
+}
+
+/// A class a teacher runs (stage 7c): "subject · group" at a school. Any adult may make one; the
+/// teacher is `teacherId`, whatever their account type. Learners join with `joinCode`.
+model Classroom {
+  id          String       @id @default(uuid())
+  teacherId   String
+  teacher     User         @relation("Teaching", fields: [teacherId], references: [id], onDelete: Cascade)
+  schoolName  String
+  subject     String
+  group       String?
+  /// 6 characters from JOIN_ALPHABET (server/src/classrooms/joinCode.ts). Renewing it replaces it.
+  joinCode    String       @unique
+  joinOpen    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  enrollments Enrollment[]
+
+  // listTeaching: a teacher's classrooms, newest first. Also covers the foreign key.
+  @@index([teacherId, createdAt])
+}
+
+/// A learner in a classroom. The learner is whoever studies (a child profile, not its guardian).
+model Enrollment {
+  classroomId String
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  learnerId   String
+  learner     User      @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  joinedAt    DateTime  @default(now())
+
+  @@id([classroomId, learnerId])
+  @@index([learnerId])
 }

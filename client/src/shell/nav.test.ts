@@ -8,6 +8,7 @@ import {
   ROLE_LABEL,
   roleOf,
   showsChildren,
+  showsTeaching,
   tabLinks,
   upcomingExams,
 } from './nav';
@@ -68,6 +69,25 @@ describe('showsChildren', () => {
   });
 });
 
+describe('showsTeaching', () => {
+  it('shows the teaching list to a teacher, even before the first classroom', () => {
+    expect(showsTeaching(alone('TEACHER'), 0)).toBe(true);
+  });
+
+  it('shows it to anyone who already teaches', () => {
+    expect(showsTeaching(alone('STUDENT'), 1)).toBe(true);
+    expect(showsTeaching(withChild('PARENT'), 2)).toBe(true);
+  });
+
+  it('hides it from other adults with no classrooms, and from a child profile', () => {
+    expect(showsTeaching(alone('STUDENT'), 0)).toBe(false);
+    expect(showsTeaching(alone('PUPIL'), 0)).toBe(false);
+    expect(showsTeaching(alone('PARENT'), 0)).toBe(false);
+    expect(showsTeaching(asChild, 0)).toBe(false);
+    expect(showsTeaching(asChild, 3)).toBe(false);
+  });
+});
+
 describe('accountMenu', () => {
   it('lets adults change their type, and offers a child profile until the nav has children', () => {
     expect(accountMenu(alone('STUDENT'))).toEqual({ changeType: true, addChild: true });
@@ -102,24 +122,39 @@ describe('focusExamOf', () => {
 describe('links', () => {
   const math = exam('math', 9, 4);
 
+  const labels = (links: { label: string }[]) => links.map((l) => l.label);
+  const icons = (session: Session) => tabLinks(session).map((l) => l.icon);
+
   it('links progress only for an exam with cards', () => {
-    expect(mainLinks(alone('STUDENT'), math).map((l) => l.label)).toEqual(['היום', 'ההתקדמות']);
-    expect(mainLinks(alone('STUDENT'), exam('empty', 2, 0)).map((l) => l.label)).toEqual(['היום']);
-    expect(mainLinks(alone('PARENT'), null).map((l) => l.label)).toEqual(['היום', 'הילדים']);
-  });
-
-  it('links a teacher only to routes that exist (no classrooms before 7c)', () => {
-    const paths = mainLinks(alone('TEACHER'), math).map((l) => l.to);
-    expect(paths).toEqual(['/', '/exams/math/progress']);
-  });
-
-  it('keeps the tab bar to three links, the account button being the fourth', () => {
-    expect(tabLinks(alone('PUPIL'), math).map((l) => l.icon)).toEqual(['today', 'progress', 'add']);
-    expect(tabLinks(withChild('STUDENT'), math).map((l) => l.icon)).toEqual([
-      'today',
-      'children',
-      'add',
+    expect(labels(mainLinks(alone('STUDENT'), math))).toEqual(['היום', 'ההתקדמות', 'הכיתות שלי']);
+    expect(labels(mainLinks(alone('STUDENT'), exam('empty', 2, 0)))).toEqual([
+      'היום',
+      'הכיתות שלי',
     ]);
-    expect(tabLinks(asChild, null).map((l) => l.icon)).toEqual(['today', 'add']);
+  });
+
+  it('gives every role "my classes" in the sidebar, and a parent the children after it', () => {
+    expect(mainLinks(alone('TEACHER'), math).map((l) => l.to)).toEqual([
+      '/',
+      '/exams/math/progress',
+      '/classrooms',
+    ]);
+    expect(labels(mainLinks(alone('PUPIL'), null))).toEqual(['היום', 'הכיתות שלי']);
+    expect(labels(mainLinks(asChild, null))).toEqual(['היום', 'הכיתות שלי']);
+    expect(labels(mainLinks(alone('PARENT'), null))).toEqual(['היום', 'הכיתות שלי', 'הילדים']);
+    expect(labels(mainLinks(withChild('TEACHER'), null))).toEqual(['היום', 'הכיתות שלי', 'הילדים']);
+  });
+
+  it('puts the classrooms in the tab bar for a teacher, student, pupil or child', () => {
+    expect(icons(alone('TEACHER'))).toEqual(['today', 'classes', 'add']);
+    expect(icons(alone('STUDENT'))).toEqual(['today', 'classes', 'add']);
+    expect(icons(alone('PUPIL'))).toEqual(['today', 'classes', 'add']);
+    expect(icons(asChild)).toEqual(['today', 'classes', 'add']);
+    expect(tabLinks(alone('TEACHER'))[1]).toMatchObject({ to: '/classrooms', label: 'הכיתות שלי' });
+  });
+
+  it("keeps the children in a parent's tab bar (three links, the account button fourth)", () => {
+    expect(icons(alone('PARENT'))).toEqual(['today', 'children', 'add']);
+    expect(icons(withChild('STUDENT'))).toEqual(['today', 'children', 'add']);
   });
 });

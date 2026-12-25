@@ -1,14 +1,19 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 import type { Profile } from '../api/auth';
+import { listClassrooms } from '../api/classrooms';
 import { listExams, type ExamListItem, type LearnerSummary } from '../api/exams';
 import { getFamilyOverview, type ChildOverview } from '../api/overview';
 import { getStudySession, type StudySession } from '../api/study';
 import { useSession } from '../auth/AuthContext';
+import { ClassroomsStatus, NoClassroomsYet, TeachingCards } from '../classrooms/ClassroomCards';
+import { HOME_CLASSROOMS } from '../classrooms/classrooms';
 import { ActivityChart } from '../components/ActivityChart';
 import { CountdownSheet } from '../components/CountdownSheet';
 import { FormError } from '../components/FormError';
+import { LearnerTabs } from '../components/LearnerTabs';
 import { ReadinessMeter } from '../components/ReadinessMeter';
+import { useLearnerParam } from '../hooks/useLearnerParam';
 import { useLoad } from '../hooks/useLoad';
 import {
   aboutMinutesText,
@@ -24,6 +29,7 @@ import {
   tomorrowText,
 } from '../lib/format';
 import {
+  CLASSROOMS_PATH,
   examPath,
   examsListPath,
   importPath,
@@ -34,7 +40,7 @@ import {
 import { streakText, todayStatusText, weekDaysText } from '../progress/insights';
 import { useOwnExams, type ExamsLoad } from '../shell/AppShell';
 import { ownListTitle } from '../lib/accountTypes';
-import { focusExamOf, showsChildren } from '../shell/nav';
+import { focusExamOf, showsChildren, showsTeaching } from '../shell/nav';
 
 /**
  * The signed-in home: what to study today, then every exam. A guardian can switch to the list
@@ -42,17 +48,13 @@ import { focusExamOf, showsChildren } from '../shell/nav';
  */
 export function Home() {
   const session = useSession();
-  const { user, profiles } = session;
-  const [params] = useSearchParams();
-  const children = user.isChild ? [] : profiles.filter((profile) => profile.isChild);
-  // An unknown id (a removed child, an edited link) falls back to the guardian's own list.
-  const learner = children.find((child) => child.id === params.get('learner')) ?? user;
-  const tabs =
-    children.length > 0 ? (
-      <LearnerTabs self={user} learners={children} currentId={learner.id} />
-    ) : null;
+  const { user } = session;
+  const { learner, children, isSelf } = useLearnerParam();
+  const tabs = (
+    <LearnerTabs label="של מי המבחנים" pathFor={(learnerId) => examsListPath(learnerId, user.id)} />
+  );
 
-  return learner.id === user.id ? (
+  return isSelf ? (
     <OwnHome tabs={tabs} family={showsChildren(session)} hasChildren={children.length > 0} />
   ) : (
     <ChildHome learner={learner} tabs={tabs} />
@@ -100,6 +102,8 @@ function OwnHome({
         <ExamsStatus load={exams} />
       )}
 
+      {user.isChild ? null : <HomeClassrooms />}
+
       {exams.status === 'ready' && exams.data.exams.length > 0 ? (
         <section aria-labelledby="exams-title" className="home-section">
           <h2 id="exams-title">{ownListTitle(user.accountType)}</h2>
@@ -114,6 +118,38 @@ function OwnHome({
 
       {family ? hasChildren ? <FamilyOverview selfId={user.id} /> : <FamilyInvite /> : null}
     </div>
+  );
+}
+
+/**
+ * The classrooms of anyone who teaches (`showsTeaching`), above their material: the newest few
+ * and the way to all of them. Loads on its own, alongside the exams; for other adults it shows
+ * nothing, unless the list says they teach after all.
+ */
+function HomeClassrooms() {
+  const session = useSession();
+  const [load] = useLoad((signal) => listClassrooms(undefined, signal), session.user.id);
+  const teaching = load.status === 'ready' ? load.data.teaching : [];
+  if (!showsTeaching(session, teaching.length)) return null;
+
+  return (
+    <section className="home-section" aria-labelledby="classes-title">
+      <div className="section-head">
+        <h2 id="classes-title">הכיתות שלי</h2>
+        {teaching.length > 0 ? (
+          <Link to={CLASSROOMS_PATH} className="link">
+            כל הכיתות
+          </Link>
+        ) : null}
+      </div>
+      {load.status !== 'ready' ? (
+        <ClassroomsStatus load={load} />
+      ) : teaching.length > 0 ? (
+        <TeachingCards classrooms={teaching.slice(0, HOME_CLASSROOMS)} />
+      ) : (
+        <NoClassroomsYet />
+      )}
+    </section>
   );
 }
 
@@ -364,32 +400,6 @@ function ExamCard({ exam, canPractice }: { exam: ExamListItem; canPractice: bool
         </div>
       ) : null}
     </li>
-  );
-}
-
-/** Whose exams are open: the guardian's own, or one child's. */
-function LearnerTabs({
-  self,
-  learners,
-  currentId,
-}: {
-  self: Profile;
-  learners: Profile[];
-  currentId: string;
-}) {
-  return (
-    <nav className="segmented" aria-label="של מי המבחנים">
-      {[self, ...learners].map((profile) => (
-        <Link
-          key={profile.id}
-          to={examsListPath(profile.id, self.id)}
-          className="segment"
-          aria-current={profile.id === currentId ? 'page' : undefined}
-        >
-          {profile.id === self.id ? 'שלי' : profile.displayName}
-        </Link>
-      ))}
-    </nav>
   );
 }
 
