@@ -6,10 +6,12 @@ import { createTokenService } from '../auth/tokens.js';
 import type { CalendarDay } from '../calendar/day.js';
 import { randomJoinCode } from '../classrooms/joinCode.js';
 import type {
+  Assignment,
   Classroom,
   ClassroomRepository,
   EnrolledClassroom,
 } from '../classrooms/repository.js';
+import { MAX_ASSIGNMENTS_PER_CLASSROOM } from '../classrooms/schemas.js';
 import { createDocumentReader } from '../exams/import/documents/worker.js';
 import type { Card, CardRepository, CardText, Exam, ExamRepository } from '../exams/repository.js';
 import type { CardProgress, Grade } from '../scheduler/index.js';
@@ -66,31 +68,60 @@ export function createInMemoryUserRepository(): UserRepository {
   return repository;
 }
 
-/** Same contracts as the Prisma repositories, kept in Maps that share one card store. */
-export function createInMemoryStudyRepositories(): Omit<StudyServices, 'today'> {
-  type StoredExam = Omit<Exam, 'deckOwnerId'>;
-  const exams = new Map<string, StoredExam>();
-  const decks = new Map<string, { id: string; ownerId: string; title: string }>();
+type StoredExam = Omit<Exam, 'deckOwnerId' | 'deckOwnerName' | 'deckOwnerParentId'>;
+type StoredAssignment = Omit<Assignment, 'cardCount' | 'sourceExamId'>;
+
+/**
+ * The tables the in-memory study and classroom repositories share, as one database does:
+ * assignments create exams, and exams read their assignment's classroom.
+ */
+function createInMemoryStore() {
+  let clock = Date.now();
   const cards = new Map<string, Card>();
+  return {
+    exams: new Map<string, StoredExam>(),
+    decks: new Map<string, { id: string; ownerId: string; title: string }>(),
+    cards,
+    assignments: new Map<string, StoredAssignment>(),
+    // Strictly increasing, so "oldest first" is deterministic within one test.
+    tick: () => new Date(clock++),
+    cardsOf: (deckId: string) =>
+      [...cards.values()]
+        .filter((card) => card.deckId === deckId)
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
+  };
+}
+type InMemoryStore = ReturnType<typeof createInMemoryStore>;
+
+/**
+ * Same contracts as the Prisma repositories, kept in Maps that share one card store. Deck
+ * authors' names come from `users`.
+ */
+export function createInMemoryStudyRepositories(
+  users: UserRepository,
+  store: InMemoryStore,
+): Omit<StudyServices, 'today'> {
+  const { exams, decks, cards, tick, cardsOf } = store;
+  // Kept from the start: Postgres joins the author in the same query, so tests that count
+  // repository calls must not see it.
+  const findUser = users.findById;
   /** Progress by exam, then by card, as the (examId, cardId) primary key. */
   const states = new Map<string, Map<string, CardProgress>>();
   const reviews = new Map<
     string,
     { cardId: string; examId: string; grade: Grade; reviewedOn: CalendarDay }
   >();
-  let clock = Date.now();
-  // Strictly increasing, so "oldest first" is deterministic within one test.
-  const tick = () => new Date(clock++);
-  /** As Prisma returns it: with the deck owner joined in. */
-  const toExam = (exam: StoredExam): Exam => ({
-    ...exam,
-    deckOwnerId: decks.get(exam.deckId)!.ownerId,
-  });
-
-  const cardsOf = (deckId: string) =>
-    [...cards.values()]
-      .filter((card) => card.deckId === deckId)
-      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  /** As Prisma returns it: with the deck's author (and their guardian) joined in. */
+  const toExam = async (exam: StoredExam): Promise<Exam> => {
+    const { ownerId } = decks.get(exam.deckId)!;
+    const author = await findUser(ownerId);
+    return {
+      ...exam,
+      deckOwnerId: ownerId,
+      deckOwnerName: author?.displayName ?? '',
+      deckOwnerParentId: author?.parentId ?? null,
+    };
+  };
 
   const statesOf = (examId: string) => {
     const exam = exams.get(examId);
@@ -101,13 +132,15 @@ export function createInMemoryStudyRepositories(): Omit<StudyServices, 'today'> 
 
   /** The exams of these learners, each learner's nearest first (as Prisma orders them). */
   const examsOf = (ownerIds: string[]) =>
-    [...exams.values()]
-      .filter((exam) => ownerIds.includes(exam.ownerId))
-      .sort(
-        (a, b) =>
-          a.examDate.localeCompare(b.examDate) || a.createdAt.getTime() - b.createdAt.getTime(),
-      )
-      .map((exam) => ({ ...toExam(exam), cardCount: cardsOf(exam.deckId).length }));
+    Promise.all(
+      [...exams.values()]
+        .filter((exam) => ownerIds.includes(exam.ownerId))
+        .sort(
+          (a, b) =>
+            a.examDate.localeCompare(b.examDate) || a.createdAt.getTime() - b.createdAt.getTime(),
+        )
+        .map(async (exam) => ({ ...(await toExam(exam)), cardCount: cardsOf(exam.deckId).length })),
+    );
 
   function insertCards(deckId: string, texts: CardText[]): Card[] {
     const created = texts.map(({ front, back }) => ({
@@ -141,8 +174,19 @@ export function createInMemoryStudyRepositories(): Omit<StudyServices, 'today'> 
         decks.set(deckId, { id: deckId, ownerId: data.ownerId, title: data.title });
       } else if (!decks.has(deckId)) {
         throw new Error(`No deck ${deckId}`);
+      } else if (
+        [...exams.values()].some((e) => e.deckId === deckId && e.ownerId === data.ownerId)
+      ) {
+        // The unique (deckId, ownerId) index.
+        throw new Error(`${data.ownerId} already has an exam on deck ${deckId}`);
       }
-      const exam: StoredExam = { id: randomUUID(), deckId, createdAt: tick(), ...data };
+      const exam: StoredExam = {
+        id: randomUUID(),
+        deckId,
+        assignmentId: null,
+        createdAt: tick(),
+        ...data,
+      };
       exams.set(exam.id, exam);
       return toExam(exam);
     },
@@ -156,9 +200,12 @@ export function createInMemoryStudyRepositories(): Omit<StudyServices, 'today'> 
     delete: async (id) => {
       const exam = exams.get(id);
       if (!exam) return false;
+      const others = [...exams.values()].filter((o) => o.deckId === exam.deckId && o.id !== id);
+      const shared = [...store.assignments.values()].some((a) => a.deckId === exam.deckId);
+      if (shared && decks.get(exam.deckId)!.ownerId === exam.ownerId) return 'shared';
       dropProgress((row) => row.examId === id);
       exams.delete(id);
-      if (![...exams.values()].some((other) => other.deckId === exam.deckId)) {
+      if (others.length === 0 && !shared) {
         for (const card of cardsOf(exam.deckId)) cards.delete(card.id);
         decks.delete(exam.deckId);
       }
@@ -232,14 +279,15 @@ export function createInMemoryStudyRepositories(): Omit<StudyServices, 'today'> 
  * Same contract as the Prisma classroom repository. Users come from `users`, so a deleted
  * learner drops out of every list, as the database cascades do.
  */
-export function createInMemoryClassroomRepository(users: UserRepository): ClassroomRepository {
+export function createInMemoryClassroomRepository(
+  users: UserRepository,
+  store: InMemoryStore,
+): ClassroomRepository {
   type Stored = Omit<Classroom, 'teacherName' | 'studentCount'>;
   const classrooms = new Map<string, Stored>();
   /** By classroom, then learner, as the (classroomId, learnerId) primary key. */
   const enrollments = new Map<string, Map<string, Date>>();
-  let clock = Date.now();
-  // Strictly increasing, so "newest first" is deterministic within one test.
-  const tick = () => new Date(clock++);
+  const { exams, decks, assignments, tick, cardsOf } = store;
   // Kept from the start: these joins happen inside one query in Postgres, so tests that count
   // repository calls must not see them.
   const findUser = users.findById;
@@ -292,6 +340,60 @@ export function createInMemoryClassroomRepository(users: UserRepository): Classr
   const codeTaken = (joinCode: string, except?: string) =>
     [...classrooms.values()].some((c) => c.joinCode === joinCode && c.id !== except);
 
+  const assignmentsOf = (classroomId: string) =>
+    [...assignments.values()]
+      .filter((a) => a.classroomId === classroomId)
+      .sort(
+        (a, b) =>
+          b.examDate.localeCompare(a.examDate) || b.createdAt.getTime() - a.createdAt.getTime(),
+      );
+  const examsOf = (where: (exam: StoredExam) => boolean) =>
+    [...exams.values()].filter(where).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+
+  function toAssignment(stored: StoredAssignment, teacherId: string): Assignment {
+    const [source] = examsOf((e) => e.deckId === stored.deckId && e.ownerId === teacherId);
+    return {
+      ...stored,
+      cardCount: cardsOf(stored.deckId).length,
+      sourceExamId: source?.id ?? null,
+    };
+  }
+
+  /** Sets `assignmentId` to null, as onDelete: SetNull and the detach on leaving do. */
+  function detach(where: (exam: StoredExam) => boolean) {
+    for (const exam of examsOf(where)) exams.set(exam.id, { ...exam, assignmentId: null });
+  }
+
+  /**
+   * As the Prisma `giveExams`: each learner's exam on the deck (unique per deck and owner) is
+   * attached if it is detached and left alone if it is attached elsewhere; else one is created.
+   */
+  function giveExams(list: StoredAssignment[], learnerIds: string[]) {
+    for (const { id, deckId, title, examDate, dailyMinutes } of list) {
+      for (const ownerId of learnerIds) {
+        const [mine] = examsOf((e) => e.deckId === deckId && e.ownerId === ownerId);
+        if (mine?.assignmentId) continue;
+        const exam = mine
+          ? { ...mine, assignmentId: id, title, examDate }
+          : {
+              id: randomUUID(),
+              ownerId,
+              deckId,
+              assignmentId: id,
+              title,
+              examDate,
+              dailyMinutes,
+              createdAt: tick(),
+            };
+        exams.set(exam.id, exam);
+      }
+    }
+  }
+
+  async function memberIds(classroomId: string) {
+    return (await membersOf(classroomId)).map(({ learner }) => learner.id);
+  }
+
   return {
     listTeaching: async (teacherId) =>
       all(
@@ -342,6 +444,10 @@ export function createInMemoryClassroomRepository(users: UserRepository): Classr
     },
     delete: async (id) => {
       enrollments.delete(id);
+      for (const assignment of assignmentsOf(id)) {
+        detach((e) => e.assignmentId === assignment.id);
+        assignments.delete(assignment.id);
+      }
       return classrooms.delete(id);
     },
     listStudents: async (classroomId) =>
@@ -352,7 +458,7 @@ export function createInMemoryClassroomRepository(users: UserRepository): Classr
           displayName: learner.displayName,
           joinedAt,
         })),
-    enroll: async (classroomId, learnerId) => {
+    enroll: async (classroomId, learnerId, today) => {
       if (!classrooms.has(classroomId) || !(await findUser(learnerId))) return null;
       const members = enrollments.get(classroomId) ?? new Map<string, Date>();
       const existing = members.get(learnerId);
@@ -360,6 +466,10 @@ export function createInMemoryClassroomRepository(users: UserRepository): Classr
       const joinedAt = tick();
       members.set(learnerId, joinedAt);
       enrollments.set(classroomId, members);
+      giveExams(
+        assignmentsOf(classroomId).filter((a) => a.examDate >= today),
+        [learnerId],
+      );
       return { joinedAt, alreadyJoined: false };
     },
     findEnrollments: async (classroomId, learnerIds) => {
@@ -369,8 +479,79 @@ export function createInMemoryClassroomRepository(users: UserRepository): Classr
         return joinedAt ? [{ learnerId, joinedAt }] : [];
       });
     },
-    unenroll: async (classroomId, learnerId) =>
-      enrollments.get(classroomId)?.delete(learnerId) ?? false,
+    unenroll: async (classroomId, learnerId) => {
+      if (!enrollments.get(classroomId)?.delete(learnerId)) return false;
+      const ids = new Set(assignmentsOf(classroomId).map((a) => a.id));
+      detach((e) => e.ownerId === learnerId && e.assignmentId !== null && ids.has(e.assignmentId));
+      return true;
+    },
+
+    listAssignments: async ({ id, teacherId }) =>
+      assignmentsOf(id).map((stored) => toAssignment(stored, teacherId)),
+
+    findAssignment: async ({ id: classroomId, teacherId }, id) => {
+      const stored = assignments.get(id);
+      return stored?.classroomId === classroomId ? toAssignment(stored, teacherId) : null;
+    },
+
+    listLearnerAssignments: async (classroomId, learnerId) =>
+      assignmentsOf(classroomId).map(({ id, deckId, title, examDate }) => {
+        const [exam] = examsOf((e) => e.deckId === deckId && e.ownerId === learnerId);
+        return { id, title, examDate, examId: exam?.id ?? null };
+      }),
+
+    createAssignment: async (classroom, { deckId, title, examDate, dailyMinutes }) => {
+      if (!classrooms.has(classroom.id) || !decks.has(deckId)) return null;
+      const existing = assignmentsOf(classroom.id);
+      if (existing.length >= MAX_ASSIGNMENTS_PER_CLASSROOM) return 'tooMany';
+      if (existing.some((a) => a.deckId === deckId)) return 'shared';
+      const assignment: StoredAssignment = {
+        id: randomUUID(),
+        classroomId: classroom.id,
+        deckId,
+        title,
+        examDate,
+        dailyMinutes,
+        createdAt: tick(),
+      };
+      assignments.set(assignment.id, assignment);
+      giveExams([assignment], await memberIds(classroom.id));
+      return toAssignment(assignment, classroom.teacherId);
+    },
+
+    updateAssignment: async (classroom, id, data) => {
+      const stored = assignments.get(id);
+      if (stored?.classroomId !== classroom.id) return null;
+      const updated = { ...stored, ...data };
+      assignments.set(id, updated);
+      const { title, examDate } = data;
+      for (const exam of examsOf((e) => e.assignmentId === id)) {
+        exams.set(exam.id, {
+          ...exam,
+          ...(title !== undefined && { title }),
+          ...(examDate !== undefined && { examDate }),
+        });
+      }
+      return toAssignment(updated, classroom.teacherId);
+    },
+
+    deleteAssignment: async (classroomId, id) => {
+      if (assignments.get(id)?.classroomId !== classroomId) return false;
+      detach((e) => e.assignmentId === id);
+      return assignments.delete(id);
+    },
+
+    giveExam: async (classroomId, assignmentId, learnerId) => {
+      if (!enrollments.get(classroomId)?.has(learnerId)) return 'notEnrolled';
+      const assignment = assignments.get(assignmentId);
+      if (assignment?.classroomId !== classroomId) return 'noAssignment';
+      const mine = () =>
+        examsOf((e) => e.deckId === assignment.deckId && e.ownerId === learnerId)[0];
+      const before = mine();
+      if (before?.assignmentId) return { examId: before.id, created: false };
+      giveExams([assignment], [learnerId]);
+      return { examId: mine()!.id, created: true };
+    },
   };
 }
 
@@ -380,6 +561,7 @@ export function createInMemoryClassroomRepository(users: UserRepository): Classr
  */
 export function createTestServices(overrides: Partial<Services['auth']> = {}): Services {
   const users = overrides.users ?? createInMemoryUserRepository();
+  const store = createInMemoryStore();
   return {
     health: { pingDatabase: async () => {} },
     auth: {
@@ -390,10 +572,10 @@ export function createTestServices(overrides: Partial<Services['auth']> = {}): S
       rateLimit: { windowMs: 60_000, limit: 100 },
       ...overrides,
     },
-    study: { ...createInMemoryStudyRepositories(), today: () => TEST_TODAY },
+    study: { ...createInMemoryStudyRepositories(users, store), today: () => TEST_TODAY },
     documents: { reader: createDocumentReader(), rateLimit: { windowMs: 60_000, limit: 100 } },
     classrooms: {
-      classrooms: createInMemoryClassroomRepository(users),
+      classrooms: createInMemoryClassroomRepository(users, store),
       randomCode: () => randomJoinCode(),
       // As in production, so the limit itself is tested.
       joinRateLimit: {

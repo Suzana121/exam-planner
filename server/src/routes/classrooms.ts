@@ -6,7 +6,11 @@ import * as schemas from '../classrooms/schemas.js';
 import { AppError } from '../http/errors.js';
 import { failureLimiter, type RateLimitOptions } from '../http/rateLimit.js';
 import { validate } from '../http/validate.js';
+import type { CalendarDay } from '../calendar/day.js';
+import type { ExamAccess } from '../exams/access.js';
+import type { CardRepository } from '../exams/repository.js';
 import type { LearnerAccess } from '../users/access.js';
+import { assignmentsRouter, toLearnerAssignment, toTeacherAssignment } from './assignments.js';
 
 /** What the outside world provides for classrooms. */
 export interface ClassroomServices {
@@ -19,6 +23,11 @@ export interface ClassroomServices {
 
 export interface ClassroomsDeps extends ClassroomServices {
   learners: LearnerAccess;
+  /** For sharing an exam's deck (stage 7d). */
+  exams: ExamAccess;
+  cards: CardRepository;
+  /** Today in the app's time zone: a join gets the assignments whose date has not passed. */
+  today: () => CalendarDay;
 }
 
 /** What a classroom's teacher sees. */
@@ -63,9 +72,13 @@ const countsAsGuess = (status: number) => COUNTED_STATUSES.has(status);
  * Mount behind `requireAuth`.
  */
 export function classroomsRouter(deps: ClassroomsDeps): Router {
-  const { classrooms, learners, randomCode, joinRateLimit } = deps;
+  const { classrooms, learners, randomCode, joinRateLimit, exams, cards, today } = deps;
   const access = createClassroomAccess({ classrooms, learners });
   const router = Router();
+  router.use(
+    '/:id/assignments',
+    assignmentsRouter({ classrooms, access, learners, exams, cards, today }),
+  );
 
   // Per family, so one child guessing does not lock out another family on the same network;
   // and per IP, so new accounts (sign-ups are not counted) do not each get fresh guesses.
@@ -144,7 +157,7 @@ export function classroomsRouter(deps: ClassroomsDeps): Router {
         return;
       }
 
-      const joined = await classrooms.enroll(classroom.id, learnerId);
+      const joined = await classrooms.enroll(classroom.id, learnerId, today());
       // The classroom (or the learner) was deleted after we read it.
       if (!joined) throw new AppError(404, UNKNOWN_CODE);
       res.json({
@@ -156,16 +169,30 @@ export function classroomsRouter(deps: ClassroomsDeps): Router {
 
   router.get('/:id', validate({ params: schemas.classroomParams }), async (req, res) => {
     const view = await access.view(authOf(res).user, req.params.id);
+    const day = today();
     if (view.role === 'learner') {
+      const assignments = await classrooms.listLearnerAssignments(
+        view.classroom.id,
+        view.learnerId,
+      );
       res.json({
         role: 'learner',
         classroom: toLearnerClassroom({ ...view.classroom, joinedAt: view.joinedAt }),
         learnerId: view.learnerId,
+        assignments: assignments.map((a) => toLearnerAssignment(a, day)),
       });
       return;
     }
-    const students = await classrooms.listStudents(view.classroom.id);
-    res.json({ role: 'teacher', classroom: toTeacherClassroom(view.classroom), students });
+    const [students, assignments] = await Promise.all([
+      classrooms.listStudents(view.classroom.id),
+      classrooms.listAssignments(view.classroom),
+    ]);
+    res.json({
+      role: 'teacher',
+      classroom: toTeacherClassroom(view.classroom),
+      students,
+      assignments: assignments.map((a) => toTeacherAssignment(a, day)),
+    });
   });
 
   router.patch(

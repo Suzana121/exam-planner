@@ -70,6 +70,14 @@ export const addedText = (count: number) =>
     many: (n) => `נוספו ${n} כרטיסיות.`,
   });
 
+/**
+ * The earliest date a date picker offers: today, or the current date if it has passed, so a
+ * form can be saved again without picking a new one (the server allows the same date back).
+ */
+export function minExamDate(current: string | undefined, today: string): string {
+  return current !== undefined && current < today ? current : today;
+}
+
 /** Today on this device, as YYYY-MM-DD. Only a hint for the date picker; the server decides. */
 export function localToday(): string {
   const now = new Date();

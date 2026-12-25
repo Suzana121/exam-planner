@@ -38,8 +38,25 @@ describe.skipIf(!url)('Prisma exam and card repositories', () => {
     ownerId = owner.id;
   });
 
+  /** Another learner, for a second exam on a deck (one exam per learner and deck). */
+  const makeLearner = async () =>
+    (
+      await prisma.user.create({
+        data: {
+          email: `learner-${randomUUID()}-${run}@example.com`,
+          passwordHash: 'h',
+          displayName: 'learner',
+          accountType: 'STUDENT',
+        },
+      })
+    ).id;
+
   afterAll(async () => {
-    // Exams and cards go with their owner (onDelete: Cascade).
+    // Exams and cards go with their owner (onDelete: Cascade). Other learners first: their
+    // exams on the owner's decks restrict the decks' delete.
+    await prisma?.user.deleteMany({
+      where: { email: { startsWith: 'learner-', endsWith: run + '@example.com' } },
+    });
     await prisma?.user.deleteMany({ where: { email: `owner-${run}@example.com` } });
     await prisma?.$disconnect();
   });
@@ -182,16 +199,19 @@ describe.skipIf(!url)('Prisma exam and card repositories', () => {
     expect(await exams.findById(exam.id)).toEqual(exam);
 
     const decksBefore = await prisma.deck.count({ where: { ownerId } });
-    const onDeck = await exams.create({
-      ownerId,
+    const learner = await makeLearner();
+    const again = { deckId: exam.deckId, examDate: day('2027-02-01'), dailyMinutes: 10 };
+    const onDeck = await exams.create({ ...again, ownerId: learner, title: 'history again' });
+    expect(onDeck).toMatchObject({
       deckId: exam.deckId,
-      title: 'history again',
-      examDate: day('2027-02-01'),
-      dailyMinutes: 10,
+      deckOwnerId: ownerId,
+      deckOwnerName: 'owner',
+      deckOwnerParentId: null,
     });
-    expect(onDeck).toMatchObject({ deckId: exam.deckId, deckOwnerId: ownerId });
     expect(await prisma.deck.count({ where: { ownerId } })).toBe(decksBefore);
     expect((await deckOf()).title).toBe('history');
+    // One exam per learner and deck.
+    await expect(exams.create({ ...again, ownerId, title: 'twice' })).rejects.toThrow();
   });
 
   it('deletes an exam with its deck and cards, but keeps a deck another exam uses', async () => {
@@ -206,7 +226,7 @@ describe.skipIf(!url)('Prisma exam and card repositories', () => {
 
     const first = await make('first');
     const second = await exams.create({
-      ownerId,
+      ownerId: await makeLearner(),
       deckId: first.deckId,
       title: 'second',
       examDate: day('2027-01-01'),

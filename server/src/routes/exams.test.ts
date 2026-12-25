@@ -30,6 +30,7 @@ describe('/api/exams', () => {
       examDate: '2027-01-05',
       dailyMinutes: 15,
       daysLeft: 14,
+      from: null,
     });
     expect(list.body).toEqual({
       exams: [{ ...created.body.exam, cardCount: 1, readiness: 0, answeredToday: 0 }],

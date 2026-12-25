@@ -111,9 +111,12 @@ describe('two exams on one deck', () => {
   });
 
   it('share the card limit and the duplicate check', async () => {
-    const { agent, id } = await signUpGuardian(app);
+    // A learner has one exam per deck, so the second is the guardian's child's; the guardian
+    // wrote the deck and manages both.
+    const { agent, addChild } = await signUpGuardian(app);
+    const child = await addChild('נועה');
     const first = await createExam(agent, 'מועד א');
-    const second = await examOnDeckOf(first, id, 'מועד ב');
+    const second = await examOnDeckOf(first, child.id, 'מועד ב');
     await importText(agent, first, 'one – אחד').expect(201);
 
     const again = await importText(agent, second, 'one – אחד\ntwo – שתיים').expect(201);
@@ -123,11 +126,12 @@ describe('two exams on one deck', () => {
     for (let i = 0; i < filler.length; i += 2_000) {
       await importText(agent, second, filler.slice(i, i + 2_000).join('\n')).expect(201);
     }
-    const list = (await agent.get('/api/exams').expect(200)).body.exams;
-    expect(list.map((exam: { cardCount: number }) => exam.cardCount)).toEqual([
-      MAX_CARDS_PER_DECK,
-      MAX_CARDS_PER_DECK,
-    ]);
+    for (const learnerId of [undefined, child.id]) {
+      const list = (await agent.get('/api/exams').query({ learnerId }).expect(200)).body.exams;
+      expect(list.map((exam: { cardCount: number }) => exam.cardCount)).toEqual([
+        MAX_CARDS_PER_DECK,
+      ]);
+    }
     await agent.post(`/api/exams/${first}/cards`).send({ front: 'more', back: 'עוד' }).expect(400);
   });
 

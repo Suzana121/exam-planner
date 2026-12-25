@@ -1,4 +1,5 @@
 import { apiFetch } from './client';
+import type { Exam } from './exams';
 
 /** Mirrors TeacherClassroom in server/src/routes/classrooms.ts: what the teacher sees. */
 export interface TeacherClassroom {
@@ -31,10 +32,49 @@ export interface Student {
   joinedAt: string;
 }
 
+/** Mirrors TeacherAssignment in server/src/routes/assignments.ts: material shared with a class. */
+export interface TeacherAssignment {
+  id: string;
+  title: string;
+  /** YYYY-MM-DD */
+  examDate: string;
+  /** The starting value for each learner's exam. */
+  dailyMinutes: number;
+  cardCount: number;
+  /** An instant, as an ISO string. */
+  createdAt: string;
+  /** The teacher's own exam on the material, where its cards are edited; null if there is none. */
+  sourceExamId: string | null;
+  /** 0 on the exam day, negative after it. Counted by the server. */
+  daysLeft: number;
+}
+
+/** Mirrors LearnerAssignmentBody in server/src/routes/assignments.ts. */
+export interface LearnerAssignment {
+  id: string;
+  title: string;
+  /** YYYY-MM-DD */
+  examDate: string;
+  /** The learner's own exam on the material; null once they deleted it. */
+  examId: string | null;
+  /** 0 on the exam day, negative after it. Counted by the server. */
+  daysLeft: number;
+}
+
 /** Mirrors GET /api/classrooms/:id. */
 export type ClassroomView =
-  | { role: 'teacher'; classroom: TeacherClassroom; students: Student[] }
-  | { role: 'learner'; classroom: LearnerClassroom; learnerId: string };
+  | {
+      role: 'teacher';
+      classroom: TeacherClassroom;
+      students: Student[];
+      assignments: TeacherAssignment[];
+    }
+  | {
+      role: 'learner';
+      classroom: LearnerClassroom;
+      learnerId: string;
+      assignments: LearnerAssignment[];
+    };
 
 /** Mirrors the bodies of POST and PATCH /api/classrooms in server/src/classrooms/schemas.ts. */
 export interface ClassroomDetails {
@@ -85,4 +125,48 @@ export const joinClassroom = (code: string, learnerId?: string) =>
 export const removeStudent = (classroomId: string, learnerId: string) =>
   apiFetch<void>(`${at(classroomId)}/students/${encodeURIComponent(learnerId)}`, {
     method: 'DELETE',
+  });
+
+/** Mirrors createAssignmentBody in server/src/classrooms/schemas.ts. Date and minutes default to the exam's. */
+export interface NewAssignment {
+  examId: string;
+  examDate?: string;
+  dailyMinutes?: number;
+}
+
+/** Mirrors updateAssignmentBody in server/src/classrooms/schemas.ts. */
+export type AssignmentPatch = Partial<
+  Pick<TeacherAssignment, 'title' | 'examDate' | 'dailyMinutes'>
+>;
+
+const assignmentsAt = (classroomId: string) => `${at(classroomId)}/assignments`;
+const assignmentAt = (classroomId: string, id: string) =>
+  `${assignmentsAt(classroomId)}/${encodeURIComponent(id)}`;
+
+/** Shares the material of one of the teacher's own exams; every student gets an exam on it. */
+export const shareMaterial = (classroomId: string, body: NewAssignment) =>
+  apiFetch<{ assignment: TeacherAssignment }>(assignmentsAt(classroomId), {
+    method: 'POST',
+    json: body,
+  });
+
+/** A new title or date reaches every student's exam at once. */
+export const updateAssignment = (classroomId: string, id: string, patch: AssignmentPatch) =>
+  apiFetch<{ assignment: TeacherAssignment }>(assignmentAt(classroomId, id), {
+    method: 'PATCH',
+    json: patch,
+  });
+
+/** Stops sharing. Each student keeps their exam and progress. */
+export const stopSharing = (classroomId: string, id: string) =>
+  apiFetch<void>(assignmentAt(classroomId, id), { method: 'DELETE' });
+
+/**
+ * Gives a learner their exam for the material back after they deleted it (the same exam if it
+ * is already there). A guardian names the child.
+ */
+export const getExamBack = (classroomId: string, assignmentId: string, learnerId?: string) =>
+  apiFetch<{ exam: Exam }>(`${assignmentAt(classroomId, assignmentId)}/exam`, {
+    method: 'POST',
+    json: { learnerId },
   });

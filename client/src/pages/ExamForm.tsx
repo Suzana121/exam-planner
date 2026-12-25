@@ -1,17 +1,26 @@
+import type { ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useOwnExams } from '../shell/AppShell';
-import { createExam, getExam, LIMITS, updateExam, type Exam, type ExamInput } from '../api/exams';
+import {
+  createExam,
+  getExam,
+  LIMITS,
+  updateExam,
+  type Exam,
+  type ExamDetail,
+  type ExamInput,
+} from '../api/exams';
 import { useSession } from '../auth/AuthContext';
 import { Field } from '../components/Field';
+import { MinutesField } from '../components/MinutesField';
 import { FormError } from '../components/FormError';
 import { PageStatus } from '../components/PageStatus';
 import { textOf, useFormAction } from '../hooks/useFormAction';
 import { useLearnerParam } from '../hooks/useLearnerParam';
 import { useLoad } from '../hooks/useLoad';
-import { localToday } from '../lib/format';
+import { formatDay, localToday, minExamDate } from '../lib/format';
 import { examPath, examsListPath } from '../lib/paths';
 
-const MINUTE_CHOICES = [5, 10, 15, 20, 30, 45, 60];
 const KEEP = ['title', 'examDate', 'dailyMinutes'];
 
 /** /exams/new: a new exam for the active profile, or for a child (`?learner=<id>`). */
@@ -41,7 +50,12 @@ export function EditExam() {
       title="עריכת המבחן"
       exam={exam.data.exam}
       backTo={examPath(examId)}
-      save={async (input) => (await updateExam(examId, input)).exam}
+      save={async (input) => {
+        // An assigned exam's title and date are the teacher's: only the minutes are sent, so a
+        // change of theirs meanwhile is neither undone nor refused.
+        const body = exam.data.exam.locked ? { dailyMinutes: input.dailyMinutes } : input;
+        return (await updateExam(examId, body)).exam;
+      }}
     />
   );
 }
@@ -49,14 +63,17 @@ export function EditExam() {
 interface ExamFormPageProps {
   title: string;
   /** The exam to edit; none for a new one. */
-  exam?: Exam;
+  exam?: ExamDetail;
   backTo: string;
+  /** What the form holds; without its title and date fields (locked), those are empty. */
   save: (input: ExamInput) => Promise<Exam>;
 }
 
 function ExamFormPage({ title, exam, backTo, save }: ExamFormPageProps) {
   const navigate = useNavigate();
   const { refresh } = useOwnExams();
+  // While the exam comes from a classroom, its teacher sets the title and the date.
+  const lockedExam = exam?.locked ? exam : null;
   const [state, submit, pending] = useFormAction(async (form) => {
     const saved = await save({
       title: textOf(form, 'title'),
@@ -67,14 +84,7 @@ function ExamFormPage({ title, exam, backTo, save }: ExamFormPageProps) {
     navigate(examPath(saved.id), { replace: !exam });
   }, KEEP);
 
-  // An exam whose day has passed can still be renamed without picking a new date.
-  const today = localToday();
-  const minDate = exam && exam.examDate < today ? exam.examDate : today;
   const minutes = Number(state.values.dailyMinutes ?? exam?.dailyMinutes ?? 15);
-  // An exam made elsewhere may use a value that is not one of the buttons; keep it choosable.
-  const choices = MINUTE_CHOICES.includes(minutes)
-    ? MINUTE_CHOICES
-    : [...MINUTE_CHOICES, minutes].sort((a, b) => a - b);
 
   return (
     <div className="page form-page">
@@ -86,48 +96,56 @@ function ExamFormPage({ title, exam, backTo, save }: ExamFormPageProps) {
       </header>
       <section className="panel" aria-labelledby="exam-form-title">
         <form action={submit} className="form">
-          <Field
-            label="שם המבחן"
-            name="title"
-            required
-            maxLength={LIMITS.titleMax}
-            autoComplete="off"
-            placeholder="למשל: מבחן בביולוגיה…"
-            defaultValue={state.values.title ?? exam?.title}
-          />
-          <Field
-            label="תאריך המבחן"
-            name="examDate"
-            type="date"
-            required
-            min={minDate}
-            defaultValue={state.values.examDate ?? exam?.examDate}
-          />
-          <fieldset className="choice-group">
-            <legend>כמה דקות ביום ללמוד?</legend>
-            <div className="choices">
-              {choices.map((value) => (
-                <label key={value} className="choice">
-                  <input
-                    type="radio"
-                    name="dailyMinutes"
-                    value={value}
-                    defaultChecked={value === minutes}
-                  />
-                  <span>{value}</span>
-                </label>
-              ))}
-            </div>
-            <p className="field-hint">
-              אפשר לשנות אחר כך. גם 10 דקות ביום מספיקות, אם לומדים כל יום.
-            </p>
-          </fieldset>
+          {lockedExam ? (
+            <>
+              <ReadOnlyField label="שם המבחן">
+                <bdi>{lockedExam.title}</bdi>
+              </ReadOnlyField>
+              <ReadOnlyField label="תאריך המבחן">{formatDay(lockedExam.examDate)}</ReadOnlyField>
+              <p className="field-hint locked-hint">
+                את השם ואת התאריך קובע/ת <bdi>{lockedExam.from?.teacherName}</bdi>, והם מתעדכנים כאן
+                לבד. את זמן הלמידה היומי אפשר לשנות.
+              </p>
+            </>
+          ) : (
+            <>
+              <Field
+                label="שם המבחן"
+                name="title"
+                required
+                maxLength={LIMITS.titleMax}
+                autoComplete="off"
+                placeholder="למשל: מבחן בביולוגיה…"
+                defaultValue={state.values.title ?? exam?.title}
+              />
+              {/* An exam whose day has passed can still be renamed without picking a new date. */}
+              <Field
+                label="תאריך המבחן"
+                name="examDate"
+                type="date"
+                required
+                min={minExamDate(exam?.examDate, localToday())}
+                defaultValue={state.values.examDate ?? exam?.examDate}
+              />
+            </>
+          )}
+          <MinutesField value={minutes} />
           <FormError message={state.error} />
           <button type="submit" className="button" disabled={pending}>
             {exam ? (pending ? 'שומרים…' : 'שמירה') : pending ? 'יוצרים…' : 'יצירת המבחן'}
           </button>
         </form>
       </section>
+    </div>
+  );
+}
+
+/** A value the learner sees but does not set here (the teacher does). */
+function ReadOnlyField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="field read-only-field">
+      <span className="read-only-label">{label}</span>
+      <p className="read-only-value">{children}</p>
     </div>
   );
 }

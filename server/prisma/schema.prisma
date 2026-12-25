@@ -50,14 +50,16 @@ model User {
 /// The material: a set of cards. Its owner is whoever wrote it; in stage 7a every deck is
 /// personal and has exactly one exam, created and deleted with it.
 model Deck {
-  id        String   @id @default(cuid())
-  ownerId   String
-  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  title     String
-  subject   String?
-  cards     Card[]
-  exams     Exam[]
-  createdAt DateTime @default(now())
+  id          String       @id @default(cuid())
+  ownerId     String
+  owner       User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title       String
+  subject     String?
+  cards       Card[]
+  exams       Exam[]
+  /// Shared with classrooms (stage 7d). A shared deck is not deleted with its last exam.
+  assignments Assignment[]
+  createdAt   DateTime     @default(now())
 
   @@index([ownerId])
 }
@@ -76,12 +78,23 @@ model Exam {
   /// Calendar day of the exam, stored at midnight UTC.
   examDate     DateTime    @db.Date
   dailyMinutes Int         @default(15)
+  /// Set while the exam comes from a classroom's assignment (stage 7d): its title and date are
+  /// the teacher's. Null for personal material, and once detached (the share stopped, the
+  /// classroom was deleted or the learner left): the exam and its progress stay.
+  assignmentId String?
+  assignment   Assignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
   cardStates   CardState[]
   reviews      Review[]
   createdAt    DateTime    @default(now())
 
+  // One exam per learner per deck: sharing, joining and restoring attach the learner's exam on
+  // the deck if there is one (keeping its progress) and createMany's skipDuplicates adds the
+  // rest, so a deck shared in two classrooms is still one exam. Its leading deckId also covers
+  // the foreign key.
+  @@unique([deckId, ownerId])
   @@index([ownerId])
-  @@index([deckId])
+  // The foreign key (SetNull when an assignment goes) and the updates of an assignment's exams.
+  @@index([assignmentId])
 }
 
 model Card {
@@ -150,6 +163,7 @@ model Classroom {
   joinOpen    Boolean      @default(true)
   createdAt   DateTime     @default(now())
   enrollments Enrollment[]
+  assignments Assignment[]
 
   // listTeaching: a teacher's classrooms, newest first. Also covers the foreign key.
   @@index([teacherId, createdAt])
@@ -165,4 +179,26 @@ model Enrollment {
 
   @@id([classroomId, learnerId])
   @@index([learnerId])
+}
+
+/// A teacher's deck shared with a classroom (stage 7d). Each enrolled learner gets an `Exam` of
+/// their own on the deck, with `assignmentId`, so the scheduler plans each of them on their own.
+model Assignment {
+  id           String    @id @default(cuid())
+  classroomId  String
+  classroom    Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  deckId       String
+  deck         Deck      @relation(fields: [deckId], references: [id], onDelete: Restrict)
+  /// Copied from the source exam's title when shared; the teacher can rename it.
+  title        String
+  /// Calendar day of the exam, stored at midnight UTC. Copied to every learner's exam.
+  examDate     DateTime  @db.Date
+  /// The starting value for each learner's exam; changing it leaves their own choices alone.
+  dailyMinutes Int
+  exams        Exam[]
+  createdAt    DateTime  @default(now())
+
+  // A deck is shared once per classroom. Its leading classroomId also covers the foreign key.
+  @@unique([classroomId, deckId])
+  @@index([deckId])
 }

@@ -4,7 +4,7 @@ import { createApp, type Services } from '../app.js';
 import { MAX_CLASSROOMS_PER_TEACHER, MAX_STUDENTS_PER_CLASSROOM } from '../classrooms/schemas.js';
 import { countCalls } from '../test/countCalls.js';
 import { signUpGuardian } from '../test/family.js';
-import { createTestServices } from '../test/services.js';
+import { createTestServices, TEST_TODAY } from '../test/services.js';
 
 type Agent = ReturnType<typeof request.agent>;
 
@@ -229,7 +229,7 @@ describe('joining', () => {
         displayName: `ת${i}`,
         accountType: 'STUDENT',
       });
-      await classrooms.enroll(id, filler!.id);
+      await classrooms.enroll(id, filler!.id, TEST_TODAY);
     }
 
     const full = await join(late.agent, joinCode).expect(409);
@@ -310,6 +310,7 @@ describe('viewing a classroom', () => {
         teacherName: 'דנה',
         joinedAt: expect.any(String),
       },
+      assignments: [],
     });
     expect(JSON.stringify(asLearner.body)).not.toContain(joinCode);
   });

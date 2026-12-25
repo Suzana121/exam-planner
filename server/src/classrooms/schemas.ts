@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { idSchema, patchOf, requiredText } from '../http/schemas.js';
+import * as exam from '../exams/schemas.js';
 import { isJoinCode, normalizeJoinCode } from './joinCode.js';
 
 // Messages are shown to the user as they are: plain Hebrew that says how to fix the input.
@@ -10,6 +11,8 @@ export const GROUP_MAX = 40;
 /** Keeps a teacher's list and a classroom's student list short enough to read. */
 export const MAX_CLASSROOMS_PER_TEACHER = 100;
 export const MAX_STUDENTS_PER_CLASSROOM = 300;
+/** Keeps a classroom's materials list, and the exams a join creates, small. */
+export const MAX_ASSIGNMENTS_PER_CLASSROOM = 50;
 
 const schoolName = requiredText(
   SCHOOL_NAME_MAX,
@@ -60,3 +63,22 @@ export const joinBody = z.object({
 export const listQuery = z.object({ learnerId: learnerId.optional() });
 export const classroomParams = z.object({ id });
 export const studentParams = z.object({ id, learnerId });
+
+const assignmentId = idSchema('הקישור לא תקין. רעננו את דף הכיתה ונסו שוב.');
+export const assignmentParams = z.object({ id, assignmentId });
+
+/** Shares one of the teacher's own exams. The date and minutes default to that exam's. */
+export const createAssignmentBody = z.object({
+  examId: idSchema('בחרו את החומר שתרצו לשתף מתוך המבחנים שלכם.'),
+  examDate: exam.examDate.optional(),
+  dailyMinutes: exam.dailyMinutes.optional(),
+});
+
+export const updateAssignmentBody = patchOf({
+  title: exam.title,
+  examDate: exam.examDate,
+  dailyMinutes: exam.dailyMinutes,
+});
+
+/** Gives a learner their exam for an assignment again. A guardian may do it for a child. */
+export const giveExamBody = z.object({ learnerId: learnerId.optional() });

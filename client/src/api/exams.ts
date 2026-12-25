@@ -12,6 +12,26 @@ export interface Exam {
   dailyMinutes: number;
   /** 0 on the exam day, negative after it. Counted in the app's time zone, by the server. */
   daysLeft: number;
+  /** Null for the learner's own material. */
+  from: ExamSource | null;
+}
+
+/**
+ * Mirrors ExamSource in server/src/routes/exams.ts: the teacher who wrote shared material, and
+ * whether it is still assigned through a classroom (false once the share stopped or the learner
+ * left).
+ */
+export interface ExamSource {
+  teacherName: string;
+  assigned: boolean;
+}
+
+/** Mirrors ExamDetail in server/src/routes/exams.ts: one exam, and what the viewer may change. */
+export interface ExamDetail extends Exam {
+  /** Add, edit, delete and import cards. */
+  canEditCards: boolean;
+  /** True while the exam comes from a classroom: the teacher sets its title and date. */
+  locked: boolean;
 }
 
 /** Mirrors toExamListItem in server/src/routes/exams.ts. */
@@ -74,13 +94,13 @@ export const listExams = (learnerId: string | undefined, signal?: AbortSignal) =
   );
 
 export const getExam = (id: string, signal?: AbortSignal) =>
-  apiFetch<{ exam: Exam }>(examPath(id), { signal });
+  apiFetch<{ exam: ExamDetail }>(examPath(id), { signal });
 
 export const createExam = (body: ExamInput & { learnerId?: string }) =>
   apiFetch<{ exam: Exam }>('/api/exams', { method: 'POST', json: body });
 
 export const updateExam = (id: string, body: Partial<ExamInput>) =>
-  apiFetch<{ exam: Exam }>(examPath(id), { method: 'PATCH', json: body });
+  apiFetch<{ exam: ExamDetail }>(examPath(id), { method: 'PATCH', json: body });
 
 export const deleteExam = (id: string) => apiFetch<void>(examPath(id), { method: 'DELETE' });
 

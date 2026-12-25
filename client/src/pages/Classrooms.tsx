@@ -20,6 +20,7 @@ import { FormError } from '../components/FormError';
 import { LearnerTabs } from '../components/LearnerTabs';
 import { textOf, useFormAction } from '../hooks/useFormAction';
 import { useLearnerParam } from '../hooks/useLearnerParam';
+import { useOwnExams } from '../shell/AppShell';
 import { useLoad } from '../hooks/useLoad';
 import { classroomsPath } from '../lib/paths';
 import { showsTeaching } from '../shell/nav';
@@ -174,8 +175,11 @@ function JoinPanel({
   code: string;
   onJoined: (classroom: LearnerClassroom, alreadyJoined: boolean) => void;
 }) {
+  const { refresh } = useOwnExams();
   const [state, submit, pending] = useFormAction(async (form) => {
     const result = await joinClassroom(textOf(form, 'code'), isSelf ? undefined : learner.id);
+    // Joining gives the learner an exam for each of the classroom's open materials.
+    if (isSelf) refresh();
     onJoined(result.classroom, result.alreadyJoined);
   }, KEEP);
 

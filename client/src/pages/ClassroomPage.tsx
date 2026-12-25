@@ -15,6 +15,7 @@ import { useSession } from '../auth/AuthContext';
 import { SchoolAndTitle } from '../classrooms/ClassroomCards';
 import { CLASSROOM_FIELDS, ClassroomFields, detailsFrom } from '../classrooms/ClassroomFields';
 import { classroomTitle } from '../classrooms/classrooms';
+import { LearnerMaterials, TeacherMaterials, type SetAssignments } from '../classrooms/Materials';
 import { useCopy } from '../classrooms/useCopy';
 import { ConfirmAction } from '../components/ConfirmAction';
 import { FormError } from '../components/FormError';
@@ -24,14 +25,14 @@ import { useLoad } from '../hooks/useLoad';
 import { useSaving } from '../hooks/useSaving';
 import { instantDateText } from '../lib/format';
 import { classroomsPath, CLASSROOMS_PATH, joinPath } from '../lib/paths';
+import { useOwnExams } from '../shell/AppShell';
 
 type TeacherView = Extract<ClassroomView, { role: 'teacher' }>;
+type LearnerView = Extract<ClassroomView, { role: 'learner' }>;
 type SetTeacherView = (update: (view: TeacherView) => TeacherView) => void;
 
-/** What comes with assignments (7d) and progress (7e); said once, instead of empty tabs. */
-const LATER_FOR_TEACHER =
-  'בהמשך יופיעו כאן גם החומר שתשתפו עם הכיתה וההתקדמות של כל תלמיד ותלמידה.';
-const LATER_FOR_LEARNER = 'בהמשך יופיע כאן גם החומר שהמורה משתף עם הכיתה.';
+/** What comes with per-student progress (7e); said once, instead of an empty tab. */
+const LATER_FOR_TEACHER = 'בהמשך יופיע כאן גם מה כל תלמיד ותלמידה כבר יודעים.';
 
 /** /classrooms/:id: the teacher runs the classroom; a learner (or their guardian) sees it. */
 export function ClassroomPage() {
@@ -42,13 +43,28 @@ export function ClassroomPage() {
     (update) => setData((data) => (data.role === 'teacher' ? update(data) : data)),
     [setData],
   );
+  // A learner's view changes only when a deleted exam comes back.
+  const setExamId = useCallback(
+    (assignmentId: string, examId: string) =>
+      setData((data) =>
+        data.role === 'learner'
+          ? {
+              ...data,
+              assignments: data.assignments.map((a) =>
+                a.id === assignmentId ? { ...a, examId } : a,
+              ),
+            }
+          : data,
+      ),
+    [setData],
+  );
 
   if (load.status !== 'ready') {
     return <PageStatus load={load} backTo={CLASSROOMS_PATH} backLabel="לכל הכיתות" />;
   }
   const view = load.data;
   if (view.role === 'learner') {
-    return <LearnerClassroomPage classroom={view.classroom} learnerId={view.learnerId} />;
+    return <LearnerClassroomPage view={view} setExamId={setExamId} />;
   }
   return <TeacherClassroomPage view={view} setView={setView} />;
 }
@@ -65,9 +81,13 @@ function ClassroomTitle({ classroom }: { classroom: TeacherClassroom | LearnerCl
 }
 
 function TeacherClassroomPage({ view, setView }: { view: TeacherView; setView: SetTeacherView }) {
-  const { classroom, students } = view;
+  const { classroom, students, assignments } = view;
   const [editing, setEditing] = useState(false);
   const setClassroom = (next: TeacherClassroom) => setView((v) => ({ ...v, classroom: next }));
+  const setAssignments = useCallback<SetAssignments>(
+    (update) => setView((v) => ({ ...v, assignments: update(v.assignments) })),
+    [setView],
+  );
 
   return (
     <div className="page">
@@ -100,6 +120,12 @@ function TeacherClassroomPage({ view, setView }: { view: TeacherView; setView: S
         <JoinCodePanel classroom={classroom} onChange={setClassroom} />
         <StudentsPanel classroomId={classroom.id} students={students} setView={setView} />
       </div>
+
+      <TeacherMaterials
+        classroomId={classroom.id}
+        assignments={assignments}
+        setAssignments={setAssignments}
+      />
 
       <p className="panel-note">{LATER_FOR_TEACHER}</p>
 
@@ -322,7 +348,7 @@ const StudentRow = memo(function StudentRow({
       </div>
       {confirming ? (
         <ConfirmAction
-          prompt={`להוציא את ${student.displayName} מהכיתה? אפשר להצטרף שוב עם הקוד, כל עוד ההצטרפות פתוחה.`}
+          prompt={`להוציא את ${student.displayName} מהכיתה? המבחנים מהכיתה יישארו אצלו/ה, עם ההתקדמות. אפשר להצטרף שוב עם הקוד, כל עוד ההצטרפות פתוחה.`}
           confirmLabel="הוצאה מהכיתה"
           pendingLabel="מוציאים…"
           onConfirm={async () => {
@@ -357,7 +383,7 @@ function DeleteClassroom({ classroom }: { classroom: TeacherClassroom }) {
   const title = classroomTitle(classroom);
   const who =
     classroom.studentCount > 0
-      ? ' כל מי שבכיתה ייצא ממנה, והקוד יפסיק לעבוד.'
+      ? ' כל מי שבכיתה ייצא ממנה, והקוד יפסיק לעבוד. כל תלמיד ישמור את המבחנים ואת ההתקדמות שלו.'
       : ' הקוד יפסיק לעבוד.';
 
   return (
@@ -384,13 +410,15 @@ function DeleteClassroom({ classroom }: { classroom: TeacherClassroom }) {
 
 /** What a learner, or their guardian, sees: the details and the way out. */
 function LearnerClassroomPage({
-  classroom,
-  learnerId,
+  view,
+  setExamId,
 }: {
-  classroom: LearnerClassroom;
-  learnerId: string;
+  view: LearnerView;
+  setExamId: (assignmentId: string, examId: string) => void;
 }) {
+  const { classroom, learnerId, assignments } = view;
   const { user, profiles } = useSession();
+  const { refresh } = useOwnExams();
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
   const isSelf = learnerId === user.id;
@@ -402,7 +430,8 @@ function LearnerClassroomPage({
     ? {
         back: 'לכל הכיתות',
         joined: <>הצטרפת ב־{since}.</>,
-        prompt: 'לעזוב את הכיתה? כדי לחזור צריך שוב את הקוד מהמורה.',
+        prompt:
+          'לעזוב את הכיתה? המבחנים מהכיתה נשארים אצלך, עם ההתקדמות. כדי לחזור צריך שוב את הקוד מהמורה.',
         confirm: 'עזיבת הכיתה',
         leave: 'עזיבת הכיתה',
       }
@@ -413,7 +442,7 @@ function LearnerClassroomPage({
             {name} בכיתה מ־{since}.
           </>
         ),
-        prompt: `להוציא את ${learnerName} מהכיתה? כדי לחזור צריך שוב את הקוד מהמורה.`,
+        prompt: `להוציא את ${learnerName} מהכיתה? המבחנים מהכיתה נשארים, עם ההתקדמות. כדי לחזור צריך שוב את הקוד מהמורה.`,
         confirm: 'הוצאה מהכיתה',
         leave: <>הוצאת {name} מהכיתה</>,
       };
@@ -430,7 +459,17 @@ function LearnerClassroomPage({
         </p>
       </header>
 
-      <p className="panel-note">{LATER_FOR_LEARNER}</p>
+      <LearnerMaterials
+        classroomId={classroom.id}
+        learnerId={learnerId}
+        learnerName={isSelf ? null : learnerName}
+        assignments={assignments}
+        onExamBack={(assignmentId, examId) => {
+          setExamId(assignmentId, examId);
+          // The exam is back in the learner's list (the shell lists the active profile's).
+          if (isSelf) refresh();
+        }}
+      />
 
       <div className="danger-zone">
         {confirming ? (
@@ -440,6 +479,8 @@ function LearnerClassroomPage({
             pendingLabel="יוצאים…"
             onConfirm={async () => {
               await removeStudent(classroom.id, learnerId);
+              // The exams stay, no longer from the classroom: the list's chips change.
+              if (isSelf) refresh();
               navigate(backTo, { replace: true });
             }}
             onCancel={() => setConfirming(false)}

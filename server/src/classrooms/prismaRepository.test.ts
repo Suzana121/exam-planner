@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { CalendarDay } from '../calendar/day.js';
 import { createPrismaClient } from '../db.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { randomJoinCode } from './joinCode.js';
@@ -17,6 +18,7 @@ describe.skipIf(!url)('Prisma classroom repository', () => {
   let classrooms: ClassroomRepository;
   let teacherId: string;
   const run = randomUUID();
+  const today = '2026-12-22' as CalendarDay;
   const details = { schoolName: 'מכללת ספיר', subject: 'חדו"א 1', group: null };
 
   const makeUser = async (name: string) =>
@@ -60,7 +62,7 @@ describe.skipIf(!url)('Prisma classroom repository', () => {
     const older = await makeClassroom();
     const newer = await makeClassroom();
     const learner = await makeUser('learner');
-    await classrooms.enroll(older.id, learner);
+    await classrooms.enroll(older.id, learner, today);
 
     expect(newer).toMatchObject({ teacherId, teacherName: 'teacher', studentCount: 0 });
     expect(newer.joinOpen).toBe(true);
@@ -85,8 +87,8 @@ describe.skipIf(!url)('Prisma classroom repository', () => {
     const learner = await makeUser('racer');
 
     const [a, b] = await Promise.all([
-      classrooms.enroll(classroom.id, learner),
-      classrooms.enroll(classroom.id, learner),
+      classrooms.enroll(classroom.id, learner, today),
+      classrooms.enroll(classroom.id, learner, today),
     ]);
 
     expect([a?.alreadyJoined, b?.alreadyJoined].sort()).toEqual([false, true]);
@@ -98,8 +100,8 @@ describe.skipIf(!url)('Prisma classroom repository', () => {
 
   it('returns null when the classroom or the learner is gone', async () => {
     const classroom = await makeClassroom();
-    expect(await classrooms.enroll(classroom.id, 'no-such-user')).toBeNull();
-    expect(await classrooms.enroll('no-such-classroom', teacherId)).toBeNull();
+    expect(await classrooms.enroll(classroom.id, 'no-such-user', today)).toBeNull();
+    expect(await classrooms.enroll('no-such-classroom', teacherId, today)).toBeNull();
   });
 
   it('lists a learner’s classrooms newest join first, with the teacher’s name', async () => {
@@ -107,9 +109,9 @@ describe.skipIf(!url)('Prisma classroom repository', () => {
     const second = await makeClassroom();
     const learner = await makeUser('student');
     const sibling = await makeUser('sibling');
-    await classrooms.enroll(first.id, learner);
-    await classrooms.enroll(second.id, learner);
-    await classrooms.enroll(second.id, sibling);
+    await classrooms.enroll(first.id, learner, today);
+    await classrooms.enroll(second.id, learner, today);
+    await classrooms.enroll(second.id, sibling, today);
 
     const list = await classrooms.listEnrolled(learner);
 
@@ -134,7 +136,7 @@ describe.skipIf(!url)('Prisma classroom repository', () => {
     const classroom = await makeClassroom();
     const other = await makeClassroom();
     const learner = await makeUser('leaver');
-    await classrooms.enroll(classroom.id, learner);
+    await classrooms.enroll(classroom.id, learner, today);
 
     expect(await classrooms.update(classroom.id, { joinOpen: false, group: 'א' })).toMatchObject({
       joinOpen: false,
@@ -150,7 +152,7 @@ describe.skipIf(!url)('Prisma classroom repository', () => {
 
     expect(await classrooms.unenroll(classroom.id, learner)).toBe(true);
     expect(await classrooms.unenroll(classroom.id, learner)).toBe(false);
-    await classrooms.enroll(classroom.id, learner);
+    await classrooms.enroll(classroom.id, learner, today);
     expect(await classrooms.delete(classroom.id)).toBe(true);
     expect(await classrooms.delete(classroom.id)).toBe(false);
     expect(await prisma.enrollment.count({ where: { classroomId: classroom.id } })).toBe(0);

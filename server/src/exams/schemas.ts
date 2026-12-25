@@ -19,7 +19,7 @@ export const title = z
   .max(TITLE_MAX, `שם המבחן ארוך מדי. אפשר עד ${TITLE_MAX} תווים.`);
 
 const BAD_DATE = 'תאריך המבחן לא תקין. בחרו תאריך מהלוח.';
-/** Only the format is checked here; "not in the past" needs today, so routes check it. */
+/** Only the format is checked here; "not in the past" needs today (`exams/dates.ts`). */
 export const examDate = z.string({ error: BAD_DATE }).transform((value, ctx): CalendarDay => {
   const day = parseCalendarDay(value);
   if (!day) {

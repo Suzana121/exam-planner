@@ -37,15 +37,21 @@ export function createExamAccess({
     },
 
     /**
-     * The exam, if the viewer may also change its material (the cards): the deck's owner or
-     * that owner's guardian. In stage 7a every deck is its learner's own, so this costs no
-     * more than `exam`.
+     * Whether the viewer, who may manage `exam`, may also change its material (the cards): the
+     * deck's author or the author's guardian, both read with the exam.
      */
+    canEditCards(viewer: User, exam: Exam): boolean {
+      return (
+        exam.deckOwnerId === exam.ownerId ||
+        exam.deckOwnerId === viewer.id ||
+        exam.deckOwnerParentId === viewer.id
+      );
+    },
+
+    /** The exam, if the viewer may also change its material (`canEditCards`). */
     async deck(viewer: User, examId: string): Promise<Exam> {
       const exam = await this.exam(viewer, examId);
-      if (exam.deckOwnerId !== exam.ownerId && !(await canManage(viewer, exam.deckOwnerId))) {
-        throw new AppError(403, NOT_THE_AUTHOR);
-      }
+      if (!this.canEditCards(viewer, exam)) throw new AppError(403, NOT_THE_AUTHOR);
       return exam;
     },
 

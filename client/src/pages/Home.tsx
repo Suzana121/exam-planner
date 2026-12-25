@@ -8,6 +8,7 @@ import { getStudySession, type StudySession } from '../api/study';
 import { useSession } from '../auth/AuthContext';
 import { ClassroomsStatus, NoClassroomsYet, TeachingCards } from '../classrooms/ClassroomCards';
 import { HOME_CLASSROOMS } from '../classrooms/classrooms';
+import { SourceChip } from '../classrooms/SourceChip';
 import { ActivityChart } from '../components/ActivityChart';
 import { CountdownSheet } from '../components/CountdownSheet';
 import { FormError } from '../components/FormError';
@@ -379,6 +380,7 @@ function ExamCard({ exam, canPractice }: { exam: ExamListItem; canPractice: bool
         </Link>
         <span className="exam-card-date">{monthDayOf(exam.examDate)}</span>
       </div>
+      {exam.from ? <SourceChip from={exam.from} /> : null}
       <p className="exam-card-meta">
         {exam.daysLeft === 0 ? <mark>{daysLeftText(0)}</mark> : daysLeftText(exam.daysLeft)}
         {', '}
@@ -469,6 +471,7 @@ function ChildSummary({ child, selfId }: { child: ChildOverview; selfId: string 
               <Link to={progressPath(exam.id)} className="family-exam">
                 <span className="family-exam-title">{exam.title}</span>
                 <span className="family-exam-when">{daysLeftText(exam.daysLeft)}</span>
+                {exam.from ? <SourceChip from={exam.from} /> : null}
                 {exam.cardCount > 0 ? (
                   <ReadinessMeter value={exam.readiness} />
                 ) : (

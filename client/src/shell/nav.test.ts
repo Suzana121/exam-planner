@@ -37,6 +37,7 @@ const exam = (id: string, daysLeft: number, cardCount: number): ExamListItem => 
   examDate: '2027-01-05',
   dailyMinutes: 15,
   daysLeft,
+  from: null,
   cardCount,
   readiness: 0,
   answeredToday: 0,

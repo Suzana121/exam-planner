@@ -14,6 +14,7 @@ import {
 } from '../api/exams';
 import { getStudySession } from '../api/study';
 import { useSession } from '../auth/AuthContext';
+import { SourceChip } from '../classrooms/SourceChip';
 import { ConfirmAction } from '../components/ConfirmAction';
 import { CountdownSheet } from '../components/CountdownSheet';
 import { Field } from '../components/Field';
@@ -78,6 +79,7 @@ export function ExamPage() {
           {isOwn ? 'לכל המבחנים' : `למבחנים של ${ownerName}`}
         </Link>
         <h1 id="exam-title">{exam.title}</h1>
+        {exam.from ? <SourceChip from={exam.from} /> : null}
         <p className="lede">
           {daysLeftText(exam.daysLeft)}, {formatDay(exam.examDate)}. {exam.dailyMinutes} דקות ביום.
           {isOwn ? null : ` המבחן של ${ownerName}.`}
@@ -88,9 +90,11 @@ export function ExamPage() {
               ההתקדמות
             </Link>
           ) : null}
-          <Link to="import" className={cards.length > 0 ? 'button button-quiet' : 'button'}>
-            ייבוא כרטיסיות
-          </Link>
+          {exam.canEditCards ? (
+            <Link to="import" className={cards.length > 0 ? 'button button-quiet' : 'button'}>
+              ייבוא כרטיסיות
+            </Link>
+          ) : null}
           <Link to="edit" className="button button-quiet">
             עריכת המבחן
           </Link>
@@ -122,17 +126,39 @@ export function ExamPage() {
               <span className="count">({cards.length.toLocaleString('he-IL')})</span>
             ) : null}
           </h2>
-          <AddCardForm examId={exam.id} setCards={setCards} />
-          {cards.length === 0 ? (
-            <p className="empty">
-              כתבו כאן למעלה מושג והגדרה, או ייבאו רשימה שלמה מקובץ Excel או מטקסט.
-            </p>
+          {exam.canEditCards ? (
+            <>
+              <AddCardForm examId={exam.id} setCards={setCards} />
+              {cards.length === 0 ? (
+                <p className="empty">
+                  כתבו כאן למעלה מושג והגדרה, או ייבאו רשימה שלמה מקובץ Excel או מטקסט.
+                </p>
+              ) : (
+                <ol className="card-list">
+                  {cards.map((card) => (
+                    <CardRow key={card.id} examId={exam.id} card={card} setCards={setCards} />
+                  ))}
+                </ol>
+              )}
+            </>
           ) : (
-            <ol className="card-list">
-              {cards.map((card) => (
-                <CardRow key={card.id} examId={exam.id} card={card} setCards={setCards} />
-              ))}
-            </ol>
+            // Shared material: the teacher writes the cards, the learner practises them.
+            <>
+              <p className="panel-note">
+                את הכרטיסיות כותב/ת <bdi>{exam.from?.teacherName}</bdi>. אפשר לתרגל אותן כרגיל.
+              </p>
+              {cards.length === 0 ? (
+                <p className="empty">עוד אין כאן כרטיסיות. כשיתווספו, הן יופיעו כאן.</p>
+              ) : (
+                <ol className="card-list">
+                  {cards.map((card) => (
+                    <li key={card.id} className="card-row">
+                      <CardSides card={card} />
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </>
           )}
         </section>
       </div>
@@ -228,6 +254,21 @@ function AddCardForm({ examId, setCards }: { examId: string; setCards: CardsUpda
   );
 }
 
+/** A card's two sides, as the list shows them. */
+function CardSides({ card }: { card: Card }) {
+  return (
+    // <bdi>: an English term or "7 × 8" keeps its own direction inside the RTL page.
+    <div className="card-text">
+      <span className="card-front">
+        <bdi>{card.front}</bdi>
+      </span>
+      <span className="card-back">
+        <bdi>{card.back}</bdi>
+      </span>
+    </div>
+  );
+}
+
 /** Memoized: adding or editing one card does not re-render thousands of rows. */
 const CardRow = memo(function CardRow({
   examId,
@@ -267,15 +308,7 @@ const CardRow = memo(function CardRow({
 
   return (
     <li className="card-row">
-      {/* <bdi>: an English term or "7 × 8" keeps its own direction inside the RTL page. */}
-      <div className="card-text">
-        <span className="card-front">
-          <bdi>{card.front}</bdi>
-        </span>
-        <span className="card-back">
-          <bdi>{card.back}</bdi>
-        </span>
-      </div>
+      <CardSides card={card} />
       {mode === 'confirm-delete' ? (
         <ConfirmAction
           prompt={`למחוק את הכרטיסייה "${card.front}"?`}
@@ -321,7 +354,12 @@ function DeleteExam({ exam }: { exam: Exam }) {
     <div className="danger-zone">
       {confirming ? (
         <ConfirmAction
-          prompt={`למחוק את "${exam.title}"? כל הכרטיסיות שלו יימחקו, ואי אפשר לשחזר אותן.`}
+          prompt={
+            // The cards go with the exam only when they are the learner's own material.
+            exam.from
+              ? `למחוק את "${exam.title}"? ההתקדמות בו תימחק, ואי אפשר לשחזר אותה. הכרטיסיות נשארות אצל ${exam.from.teacherName}.`
+              : `למחוק את "${exam.title}"? כל הכרטיסיות שלו יימחקו, ואי אפשר לשחזר אותן.`
+          }
           confirmLabel="מחיקת המבחן"
           pendingLabel="מוחקים…"
           onConfirm={async () => {

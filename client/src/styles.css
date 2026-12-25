@@ -1930,7 +1930,8 @@ mark {
 
 .row-actions {
   display: flex;
-  gap: 1.25rem;
+  flex-wrap: wrap;
+  column-gap: 1.25rem;
 }
 
 .row-actions .link {
@@ -3294,5 +3295,126 @@ h3.doc-content {
   /* Tomorrow's sheet is simply there. */
   .tear-torn {
     display: none;
+  }
+}
+
+/* ---- Shared material (stage 7d) ---- */
+
+/* A title or date the teacher sets: read here, not typed. */
+.read-only-label {
+  font-weight: 600;
+}
+
+.read-only-value {
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--radius-button);
+  background: var(--page);
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.locked-hint {
+  margin-block-start: -0.5rem;
+}
+
+.source-chip {
+  justify-self: start;
+  padding: 0.125rem 0.625rem;
+  font-size: 0.8125rem;
+}
+
+.family-exam .source-chip {
+  grid-column: 1 / -1;
+}
+
+/* A classroom's material: one row per share, the share form under them. */
+.materials-panel {
+  gap: 1rem;
+}
+
+.material-list {
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.material-row {
+  gap: 0.5rem 1.25rem;
+}
+
+.material-text {
+  display: grid;
+  flex: 1 1 18rem;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.material-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.material-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 2.75rem;
+  margin-block: -0.5rem;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.material-link:hover {
+  text-decoration: underline;
+}
+
+.material-meta {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.material-deleted {
+  color: var(--ink-soft);
+  text-wrap: pretty;
+  font-size: 0.9375rem;
+  margin-block-start: 0.25rem;
+}
+
+.material-row > .material-edit {
+  flex-basis: 100%;
+}
+
+.material-edit {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.material-edit > .actions,
+.material-edit > .form-error,
+.material-edit > .material-edit-hint {
+  grid-column: 1 / -1;
+}
+
+.share-material {
+  display: grid;
+  gap: 0.875rem;
+  padding-block-start: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.share-form {
+  max-width: 40rem;
+}
+
+.share-fields {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (min-width: 40rem) {
+  .material-edit {
+    grid-template-columns: minmax(0, 1fr) 12rem;
+    align-items: start;
   }
 }

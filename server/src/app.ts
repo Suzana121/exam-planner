@@ -77,7 +77,11 @@ export function createApp(services: Services): Express {
     authenticate,
     overviewRouter({ users: services.auth.users, exams, progress, today }),
   );
-  app.use('/api/classrooms', authenticate, classroomsRouter({ ...services.classrooms, learners }));
+  app.use(
+    '/api/classrooms',
+    authenticate,
+    classroomsRouter({ ...services.classrooms, learners, exams: access, cards, today }),
+  );
 
   app.use('/api', notFound);
   app.use(errorHandler);
