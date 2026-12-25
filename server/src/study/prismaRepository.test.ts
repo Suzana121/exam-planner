@@ -37,7 +37,12 @@ describe.skipIf(!url)('Prisma progress repository', () => {
     cards = createPrismaCardRepository(prisma);
     progress = createPrismaProgressRepository(prisma);
     const owner = await prisma.user.create({
-      data: { email: `study-${run}@example.com`, passwordHash: 'h', displayName: 'owner' },
+      data: {
+        email: `study-${run}@example.com`,
+        passwordHash: 'h',
+        displayName: 'owner',
+        accountType: 'STUDENT',
+      },
     });
     ownerId = owner.id;
   });
@@ -60,6 +65,7 @@ describe.skipIf(!url)('Prisma progress repository', () => {
         email: `study-${run}-${randomUUID()}@example.com`,
         passwordHash: 'h',
         displayName: 'b',
+        accountType: 'STUDENT',
       },
     });
     const exam = await exams.create({

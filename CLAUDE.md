@@ -43,7 +43,10 @@ open the Browser pane with `preview_start` using the `exam-planner` config in `.
   Card progress (`CardState`, `Review`) therefore needs no user id: it is keyed by exam.
 - Cards belong to a `Deck` (the material), not to the exam (the learner's plan over a deck).
   See stage 7a.
-- A child profile is a `User` with `parentId`; there is no separate role column to keep in sync.
+- A child profile is a `User` with `parentId`. `User.accountType` (STUDENT, PUPIL, PARENT,
+  TEACHER) only shapes what the app shows; permissions never read it: the guardian/child
+  relation is `parentId`, `requireGuardian` means "not a child profile" (any adult may add
+  child profiles), and a child profile is always `PUPIL`.
 
 ## Exams, cards and import (stage 3)
 
@@ -296,8 +299,8 @@ No AI or model: rule-based detection plus highlighting by hand. The file is neve
   sidebar from 52rem (logo, main links, upcoming exams, account) and a bottom tab bar on phones
   (three links + an "החשבון" popover). Practice hides the tab bar (`data-focus`).
   Pages render `<div className="page">`; the shell owns `<main id="main">`.
-- **Nav by role** (`shell/nav.ts`, unit-tested) is derived until stage 7b: `child` (a child
-  profile), `guardian` (has child profiles), else `learner`. Link only to routes that exist.
+- **Nav by role** (`shell/nav.ts`, unit-tested) comes from the account type since stage 7b
+  (see below). Link only to routes that exist.
 - **Own exams:** the shell loads `listExams()` once per profile (`useLoad` with
   `keepPrevious`). `useOwnExams()` returns `{ load, refresh }`. Home reads it instead of fetching
   again and refreshes on mount. Call `refresh()` after anything that changes the list: exam
@@ -339,6 +342,34 @@ No AI or model: rule-based detection plus highlighting by hand. The file is neve
   foreign key (migration `20261225130000_card_deck_order_index`).
 - **Migration** `20261225120000_deck_exam_split` was written by hand: each exam got a deck with
   the exam's own id, so `Card.deckId` = the old `Card.examId`. Rehearsed on a copy first.
+
+## Account types (stage 7b)
+
+- **Schema:** `enum AccountType` and `User.accountType`, no DB default (every create names a
+  type; `createChild` always sets `PUPIL`). Migration `20261225140000_account_type` backfilled
+  `PUPIL` for child profiles, `PARENT` for adults with children, else `STUDENT`. The server's
+  one list of types is Prisma's generated `AccountType` object (`z.enum(AccountType, …)`).
+- **API:** `POST /api/auth/register` requires `accountType` (message: "בחרו סוג חשבון: …",
+  which lists no labels). `PublicUser` (session `user` and `profiles`, `/api/children`) carries
+  `accountType`. `PATCH /api/auth/me { accountType }` returns the session; a child profile
+  gets a 403, checked in the route. `UserRepository.setAccountType` updates adults only
+  (`parentId: null`) and returns null for a child or an unknown id, in both implementations
+  (in-memory twin tested in `test/services.test.ts`).
+- **Prisma errors:** `db/prismaErrors.ts` has the codes (`UNIQUE_VIOLATION`,
+  `FOREIGN_KEY_VIOLATION`, `RECORD_NOT_FOUND`), `isPrismaError` and `nullOn(code, query)`;
+  the exams, users and study repositories use it.
+- **Client:** labels, tile copy, `icon` and `ownListTitle` per type in `lib/accountTypes.ts`
+  (a teacher's Home list is "החומרים שלי"). Register shows "מי אתם?" as native radios in a
+  `fieldset.choice-group.type-tiles` (tiles built on `.choice`), nothing preselected, no
+  `required`: the form's `onSubmit` checks for a type before sending, stops the submit (what was
+  typed stays) and shows its own message on the group; server errors go to the form's
+  `FormError`. `shell/nav.ts`: `roleOf` is the account type or `child` (by `isChild`);
+  `showsChildren` (a PARENT, or any adult with child profiles) adds "הילדים", and Home uses it
+  too: a PARENT without children gets the family section as an invitation to add a profile.
+  `accountMenu(session)` (`changeType`, `addChild`) is computed once per shell render and
+  passed to both account areas. A TEACHER gets a learner's links until classrooms (7c).
+  "סוג החשבון" is a plain controlled `.field` select in the shell's account area (sidebar and
+  the phone's "החשבון" popover), disabled while saving, hidden for child profiles.
 
 ## Roadmap
 

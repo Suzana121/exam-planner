@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AccountType } from '../generated/prisma/enums.js';
 
 // Messages are shown to the user as they are: plain Hebrew that says how to fix the input.
 
@@ -37,6 +38,9 @@ export const displayName = z
 export const pin = z
   .string({ error: 'חסר קוד. בחרו קוד של 4 ספרות.' })
   .regex(/^\d{4}$/, 'הקוד צריך להיות בדיוק 4 ספרות.');
+
+const CHOOSE_ACCOUNT_TYPE = 'בחרו סוג חשבון: מה מתאר אתכם הכי טוב?';
+export const accountType = z.enum(AccountType, { error: CHOOSE_ACCOUNT_TYPE });
 
 const MISSING_PROFILE = 'לא נבחר פרופיל. בחרו פרופיל מהרשימה.';
 export const userId = z.string({ error: MISSING_PROFILE }).min(1, MISSING_PROFILE);

@@ -33,14 +33,16 @@ import {
 } from '../lib/paths';
 import { streakText, todayStatusText, weekDaysText } from '../progress/insights';
 import { useOwnExams, type ExamsLoad } from '../shell/AppShell';
-import { focusExamOf } from '../shell/nav';
+import { ownListTitle } from '../lib/accountTypes';
+import { focusExamOf, showsChildren } from '../shell/nav';
 
 /**
  * The signed-in home: what to study today, then every exam. A guardian can switch to the list
  * of each child (`?learner=<id>`) and manage it from here.
  */
 export function Home() {
-  const { user, profiles } = useSession();
+  const session = useSession();
+  const { user, profiles } = session;
   const [params] = useSearchParams();
   const children = user.isChild ? [] : profiles.filter((profile) => profile.isChild);
   // An unknown id (a removed child, an edited link) falls back to the guardian's own list.
@@ -51,14 +53,26 @@ export function Home() {
     ) : null;
 
   return learner.id === user.id ? (
-    <OwnHome tabs={tabs} hasChildren={children.length > 0} />
+    <OwnHome tabs={tabs} family={showsChildren(session)} hasChildren={children.length > 0} />
   ) : (
     <ChildHome learner={learner} tabs={tabs} />
   );
 }
 
-/** The profile's own home. Its exams come from the shell, which already loaded them. */
-function OwnHome({ tabs, hasChildren }: { tabs: ReactNode; hasChildren: boolean }) {
+/**
+ * The profile's own home. Its exams come from the shell, which already loaded them. `family`
+ * matches the nav's "הילדים" (`showsChildren`), so a parent without child profiles yet is
+ * invited to add one.
+ */
+function OwnHome({
+  tabs,
+  family,
+  hasChildren,
+}: {
+  tabs: ReactNode;
+  family: boolean;
+  hasChildren: boolean;
+}) {
   const { user } = useSession();
   const { load: exams, refresh } = useOwnExams();
   // The shell loads the list once per profile; coming home over an older list reloads it.
@@ -88,7 +102,7 @@ function OwnHome({ tabs, hasChildren }: { tabs: ReactNode; hasChildren: boolean 
 
       {exams.status === 'ready' && exams.data.exams.length > 0 ? (
         <section aria-labelledby="exams-title" className="home-section">
-          <h2 id="exams-title">המבחנים שלי</h2>
+          <h2 id="exams-title">{ownListTitle(user.accountType)}</h2>
           <ExamGrid
             exams={exams.data.exams}
             learner={exams.data.learner}
@@ -98,7 +112,7 @@ function OwnHome({ tabs, hasChildren }: { tabs: ReactNode; hasChildren: boolean 
         </section>
       ) : null}
 
-      {hasChildren ? <FamilyOverview selfId={user.id} /> : null}
+      {family ? hasChildren ? <FamilyOverview selfId={user.id} /> : <FamilyInvite /> : null}
     </div>
   );
 }
@@ -402,6 +416,23 @@ function FamilyOverview({ selfId }: { selfId: string }) {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+/** A parent with no child profiles yet: the family section, with the way to add one. */
+function FamilyInvite() {
+  return (
+    <section className="home-section" aria-labelledby="family-title">
+      <h2 id="family-title">הילדים היום</h2>
+      <div className="panel empty-state">
+        <p className="lede">
+          עוד אין כאן פרופילים לילדים. מוסיפים פרופיל לכל ילד, ואז רואים כאן כל יום מה תרגלו.
+        </p>
+        <Link to="/children" className="button">
+          הוספת פרופיל לילד
+        </Link>
+      </div>
     </section>
   );
 }

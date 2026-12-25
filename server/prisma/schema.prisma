@@ -17,6 +17,15 @@ enum Grade {
   EASY
 }
 
+/// What an account says about its person. It shapes what the app shows (navigation, home,
+/// wording) and nothing else: permissions come from `parentId`. A child profile is always PUPIL.
+enum AccountType {
+  STUDENT
+  PUPIL
+  PARENT
+  TEACHER
+}
+
 /// A learner. A user with a parentId is a child profile managed by that guardian:
 /// it has no email and signs in with a short PIN (stored hashed in passwordHash).
 model User {
@@ -24,6 +33,8 @@ model User {
   email        String?  @unique
   passwordHash String
   displayName  String
+  /// Chosen at sign-up; no default, so every create says which type it makes.
+  accountType  AccountType
   parentId     String?
   parent       User?    @relation("Guardianship", fields: [parentId], references: [id], onDelete: Cascade)
   children     User[]   @relation("Guardianship")

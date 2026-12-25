@@ -28,7 +28,12 @@ describe.skipIf(!url)('Prisma exam and card repositories', () => {
     exams = createPrismaExamRepository(prisma);
     cards = createPrismaCardRepository(prisma);
     const owner = await prisma.user.create({
-      data: { email: `owner-${run}@example.com`, passwordHash: 'h', displayName: 'owner' },
+      data: {
+        email: `owner-${run}@example.com`,
+        passwordHash: 'h',
+        displayName: 'owner',
+        accountType: 'STUDENT',
+      },
     });
     ownerId = owner.id;
   });
@@ -72,7 +77,12 @@ describe.skipIf(!url)('Prisma exam and card repositories', () => {
 
   it('lists the exams of several learners in one call, with card counts', async () => {
     const sibling = await prisma.user.create({
-      data: { email: `sibling-${run}@example.com`, passwordHash: 'h', displayName: 'sib' },
+      data: {
+        email: `sibling-${run}@example.com`,
+        passwordHash: 'h',
+        displayName: 'sib',
+        accountType: 'STUDENT',
+      },
     });
     try {
       const mine = await exams.create({
@@ -213,7 +223,12 @@ describe.skipIf(!url)('Prisma exam and card repositories', () => {
 
   it('removes decks and cards when a learner is deleted with their exams', async () => {
     const learner = await prisma.user.create({
-      data: { email: `gone-${run}@example.com`, passwordHash: 'h', displayName: 'gone' },
+      data: {
+        email: `gone-${run}@example.com`,
+        passwordHash: 'h',
+        displayName: 'gone',
+        accountType: 'STUDENT',
+      },
     });
     const exam = await exams.create({
       ownerId: learner.id,

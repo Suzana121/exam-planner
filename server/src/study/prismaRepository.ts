@@ -1,9 +1,8 @@
 import { fromDbDate, toDbDate } from '../calendar/day.js';
-import { Prisma, type CardState, type PrismaClient } from '../generated/prisma/client.js';
+import { isPrismaError, UNIQUE_VIOLATION } from '../db/prismaErrors.js';
+import type { CardState, Prisma, PrismaClient } from '../generated/prisma/client.js';
 import type { CardProgress } from '../scheduler/index.js';
 import type { ProgressRepository, RecordedReview, ReviewInput } from './repository.js';
-
-const UNIQUE_VIOLATION = 'P2002';
 
 function toProgress(row: CardState): CardProgress {
   return {
@@ -113,7 +112,7 @@ export function createPrismaProgressRepository(prisma: PrismaClient): ProgressRe
       } catch (err) {
         // The same review id sent for two different cards or exams at the same moment: the second
         // insert fails. Caught here, outside the transaction, which Postgres has aborted.
-        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === UNIQUE_VIOLATION) {
+        if (isPrismaError(err, UNIQUE_VIOLATION)) {
           return (await replay(prisma, input)) ?? { status: 'conflict' };
         }
         throw err;

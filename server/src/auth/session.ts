@@ -77,7 +77,10 @@ export function authOf(res: Response): AuthContext {
   return res.locals.auth;
 }
 
-/** Child profiles study; only the guardian (or an adult learner) manages the family. */
+/**
+ * Child profiles study; any adult account manages its family, whatever its `accountType`
+ * (a student or teacher may still add child profiles).
+ */
 export const requireGuardian: RequestHandler = (_req, res, next) => {
   if (isChild(authOf(res).user)) {
     throw new AppError(403, 'רק ההורה יכול לנהל פרופילים. עברו לפרופיל ההורה ונסו שוב.');

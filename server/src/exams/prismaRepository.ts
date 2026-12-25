@@ -1,19 +1,7 @@
 import { fromDbDate, toDbDate } from '../calendar/day.js';
-import { Prisma, type Exam as ExamRow, type PrismaClient } from '../generated/prisma/client.js';
+import { FOREIGN_KEY_VIOLATION, nullOn, RECORD_NOT_FOUND } from '../db/prismaErrors.js';
+import type { Prisma, Exam as ExamRow, PrismaClient } from '../generated/prisma/client.js';
 import type { CardRepository, Exam, ExamRepository } from './repository.js';
-
-const RECORD_NOT_FOUND = 'P2025';
-const FOREIGN_KEY_VIOLATION = 'P2003';
-
-/** Resolves to null instead of throwing when Prisma reports the given error code. */
-async function nullOn<T>(code: string, query: Promise<T>): Promise<T | null> {
-  try {
-    return await query;
-  } catch (err) {
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === code) return null;
-    throw err;
-  }
-}
 
 /**
  * Who owns the deck. Read with `relationLoadStrategy: 'join'` (preview feature `relationJoins`)

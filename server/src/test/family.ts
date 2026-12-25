@@ -12,7 +12,7 @@ export async function signUpGuardian(app: App) {
   const agent = request.agent(app);
   const res = await agent
     .post('/api/auth/register')
-    .send({ email, password, displayName: 'דנה' })
+    .send({ email, password, displayName: 'דנה', accountType: 'PARENT' })
     .expect(201);
 
   return {

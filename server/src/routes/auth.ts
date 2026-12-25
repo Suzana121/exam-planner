@@ -43,11 +43,14 @@ export interface SessionBody {
   profiles: PublicUser[];
 }
 
+// accountType first: the sign-up screen asks it first, so its message is the one shown first.
 const registerBody = z.object({
+  accountType: fields.accountType,
   email: fields.email,
   password: fields.newPassword,
   displayName: fields.displayName,
 });
+const updateMeBody = z.object({ accountType: fields.accountType });
 const loginBody = z.object({ email: fields.email, password: fields.secret });
 const switchBody = z.object({ userId: fields.userId, secret: fields.secret });
 
@@ -90,10 +93,11 @@ export function authRouter(deps: AuthDeps): Router {
     limitSignInFailures,
     validate({ body: registerBody }),
     async (req, res) => {
-      const { email, password, displayName } = req.body;
+      const { email, password, displayName, accountType } = req.body;
       const user = await users.createAdult({
         email,
         displayName,
+        accountType,
         passwordHash: await passwords.hash(password),
       });
       if (!user) {
@@ -123,6 +127,17 @@ export function authRouter(deps: AuthDeps): Router {
 
   router.get('/me', authenticate, async (_req, res) => {
     res.json(await describeSession(authOf(res).user));
+  });
+
+  /** An adult changes their account type. A child profile stays a pupil. */
+  router.patch('/me', authenticate, validate({ body: updateMeBody }), async (req, res) => {
+    const { user } = authOf(res);
+    if (isChild(user)) {
+      throw new AppError(403, 'בפרופיל של ילד אי אפשר לשנות את סוג החשבון. ההורה יכול לעזור.');
+    }
+    const updated = await users.setAccountType(user.id, req.body.accountType);
+    if (!updated) throw new AppError(401, 'החשבון לא נמצא. היכנסו שוב ונסו שוב.');
+    res.json(await describeSession(updated));
   });
 
   /**

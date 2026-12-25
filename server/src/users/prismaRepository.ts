@@ -1,7 +1,6 @@
-import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
-import type { UserRepository } from './repository.js';
-
-const UNIQUE_VIOLATION = 'P2002';
+import { nullOn, RECORD_NOT_FOUND, UNIQUE_VIOLATION } from '../db/prismaErrors.js';
+import type { PrismaClient } from '../generated/prisma/client.js';
+import { CHILD_ACCOUNT_TYPE, type UserRepository } from './repository.js';
 
 export function createPrismaUserRepository(prisma: PrismaClient): UserRepository {
   return {
@@ -9,19 +8,18 @@ export function createPrismaUserRepository(prisma: PrismaClient): UserRepository
 
     findByEmail: (email) => prisma.user.findUnique({ where: { email } }),
 
-    createAdult: async (data) => {
-      try {
-        return await prisma.user.create({ data });
-      } catch (err) {
-        // The unique index is the source of truth, so two racing sign-ups cannot both win.
-        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === UNIQUE_VIOLATION) {
-          return null;
-        }
-        throw err;
-      }
-    },
+    // The unique index is the source of truth, so two racing sign-ups cannot both win.
+    createAdult: (data) => nullOn(UNIQUE_VIOLATION, prisma.user.create({ data })),
 
-    createChild: (data) => prisma.user.create({ data }),
+    createChild: (data) =>
+      prisma.user.create({ data: { ...data, accountType: CHILD_ACCOUNT_TYPE } }),
+
+    // Adults only: a child profile stays a pupil, so it matches no row here.
+    setAccountType: (id, accountType) =>
+      nullOn(
+        RECORD_NOT_FOUND,
+        prisma.user.update({ where: { id, parentId: null }, data: { accountType } }),
+      ),
 
     listChildren: (parentId) =>
       prisma.user.findMany({ where: { parentId }, orderBy: { createdAt: 'asc' } }),

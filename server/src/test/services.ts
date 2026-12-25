@@ -8,7 +8,7 @@ import { createDocumentReader } from '../exams/import/documents/worker.js';
 import type { Card, CardRepository, CardText, Exam, ExamRepository } from '../exams/repository.js';
 import type { CardProgress, Grade } from '../scheduler/index.js';
 import type { ProgressRepository } from '../study/repository.js';
-import type { User, UserRepository } from '../users/repository.js';
+import { CHILD_ACCOUNT_TYPE, type User, type UserRepository } from '../users/repository.js';
 
 /** The fixed "today" of route tests. */
 export const TEST_TODAY = '2026-12-22' as CalendarDay;
@@ -17,7 +17,9 @@ export const TEST_TODAY = '2026-12-22' as CalendarDay;
 export function createInMemoryUserRepository(): UserRepository {
   const users = new Map<string, User>();
 
-  function insert(data: Pick<User, 'displayName' | 'passwordHash'> & Partial<User>): User {
+  function insert(
+    data: Pick<User, 'displayName' | 'passwordHash' | 'accountType'> & Partial<User>,
+  ): User {
     const user: User = {
       id: randomUUID(),
       email: null,
@@ -35,7 +37,14 @@ export function createInMemoryUserRepository(): UserRepository {
     findByEmail: async (email) => [...users.values()].find((u) => u.email === email) ?? null,
     createAdult: async (data) =>
       [...users.values()].some((u) => u.email === data.email) ? null : insert(data),
-    createChild: async (data) => insert(data),
+    createChild: async (data) => insert({ ...data, accountType: CHILD_ACCOUNT_TYPE }),
+    setAccountType: async (id, accountType) => {
+      const user = users.get(id);
+      if (!user || user.parentId !== null) return null;
+      const updated = { ...user, accountType };
+      users.set(id, updated);
+      return updated;
+    },
     listChildren: async (parentId) =>
       [...users.values()]
         .filter((u) => u.parentId === parentId)
