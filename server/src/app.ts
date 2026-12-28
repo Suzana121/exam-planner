@@ -80,7 +80,14 @@ export function createApp(services: Services): Express {
   app.use(
     '/api/classrooms',
     authenticate,
-    classroomsRouter({ ...services.classrooms, learners, exams: access, cards, today }),
+    classroomsRouter({
+      ...services.classrooms,
+      learners,
+      exams: access,
+      cards,
+      study: { exams, progress },
+      today,
+    }),
   );
 
   app.use('/api', notFound);

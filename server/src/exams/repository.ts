@@ -42,6 +42,11 @@ export type CardText = Pick<Card, 'front' | 'back'>;
 export interface ExamRepository {
   /** The exams of one or more learners in one query, the nearest first. */
   listByOwners(ownerIds: string[]): Promise<ExamWithCardCount[]>;
+  /**
+   * The exams these learners study on one deck, in one query over the unique
+   * `[deckId, ownerId]` index: at most one each. For a teacher's view of shared material.
+   */
+  listOnDeck(deckId: string, ownerIds: string[]): Promise<ExamWithCardCount[]>;
   findById(id: string): Promise<Exam | null>;
   /**
    * Creates the exam. Without `deckId` it gets a new personal deck in the same write (owned by

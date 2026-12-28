@@ -15,6 +15,10 @@ const deckOwner = {
   owner: { select: { displayName: true, parentId: true } },
 } as const;
 const withSource = { deck: { select: deckOwner } } satisfies Prisma.ExamInclude;
+// Cards are counted through the deck, in the same query.
+const withCardCount = {
+  deck: { select: { ...deckOwner, _count: { select: { cards: true } } } },
+} satisfies Prisma.ExamInclude;
 const withSourceQuery = { include: withSource, relationLoadStrategy: 'join' } as const;
 
 type Row = ExamRow & {
@@ -39,8 +43,17 @@ export function createPrismaExamRepository(prisma: PrismaClient): ExamRepository
         relationLoadStrategy: 'join',
         where: { ownerId: { in: ownerIds } },
         orderBy: [{ examDate: 'asc' }, { createdAt: 'asc' }],
-        // Cards are counted through the deck, still in this one query.
-        include: { deck: { select: { ...deckOwner, _count: { select: { cards: true } } } } },
+        include: withCardCount,
+      });
+      return rows.map((row) => ({ ...toExam(row), cardCount: row.deck._count.cards }));
+    },
+
+    listOnDeck: async (deckId, ownerIds) => {
+      if (ownerIds.length === 0) return [];
+      const rows = await prisma.exam.findMany({
+        relationLoadStrategy: 'join',
+        where: { deckId, ownerId: { in: ownerIds } },
+        include: withCardCount,
       });
       return rows.map((row) => ({ ...toExam(row), cardCount: row.deck._count.cards }));
     },

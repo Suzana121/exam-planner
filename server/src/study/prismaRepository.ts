@@ -2,7 +2,7 @@ import { fromDbDate, toDbDate } from '../calendar/day.js';
 import { isPrismaError, UNIQUE_VIOLATION } from '../db/prismaErrors.js';
 import type { CardState, Prisma, PrismaClient } from '../generated/prisma/client.js';
 import type { CardProgress } from '../scheduler/index.js';
-import type { ProgressRepository, RecordedReview, ReviewInput } from './repository.js';
+import type { HardCard, ProgressRepository, RecordedReview, ReviewInput } from './repository.js';
 
 function toProgress(row: CardState): CardProgress {
   return {
@@ -103,6 +103,31 @@ export function createPrismaProgressRepository(prisma: PrismaClient): ProgressRe
         examId: row.examId,
         day: fromDbDate(row.reviewedOn),
         answers: row._count._all,
+      }));
+    },
+
+    // Raw SQL: Prisma's groupBy cannot count distinct exams, nor join the card texts. The
+    // `[examId, reviewedOn]` index finds the answers; the join keeps cards of this deck only.
+    hardCards: async (deckId, examIds, from, limit) => {
+      if (examIds.length === 0) return [];
+      const rows = await prisma.$queryRaw<
+        (Omit<HardCard, 'again' | 'learners'> & {
+          again: bigint;
+          learners: bigint;
+        })[]
+      >`
+        SELECT c.id AS "cardId", c.front, c.back,
+               count(*) AS again, count(DISTINCT r."examId") AS learners
+        FROM "Review" r JOIN "Card" c ON c.id = r."cardId"
+        WHERE r."examId" = ANY(${examIds}) AND r."reviewedOn" >= ${from}::date
+          AND r.grade = 'AGAIN' AND c."deckId" = ${deckId}
+        GROUP BY c.id
+        ORDER BY again DESC, learners DESC, c.id
+        LIMIT ${limit}`;
+      return rows.map((row) => ({
+        ...row,
+        again: Number(row.again),
+        learners: Number(row.learners),
       }));
     },
 

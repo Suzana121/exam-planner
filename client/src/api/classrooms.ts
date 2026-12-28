@@ -170,3 +170,44 @@ export const getExamBack = (classroomId: string, assignmentId: string, learnerId
     method: 'POST',
     json: { learnerId },
   });
+
+/** Mirrors StudentProgress in server/src/study/classProgress.ts: one row of the teacher's table. */
+export interface StudentProgress {
+  id: string;
+  displayName: string;
+  /** An instant, as an ISO string. */
+  joinedAt: string;
+  /** Null when the student deleted their exam; then readiness is null and the counts 0. */
+  examId: string | null;
+  readiness: number | null;
+  answeredToday: number;
+  /** Days in a row with answers in this material only. */
+  streak: number;
+  /** YYYY-MM-DD, or null before the first answer. */
+  lastPracticedOn: string | null;
+}
+
+/** Mirrors HardCard in server/src/study/repository.ts. */
+export interface HardCard {
+  cardId: string;
+  front: string;
+  back: string;
+  /** AGAIN answers since `hardFrom`. */
+  again: number;
+  learners: number;
+}
+
+/** Mirrors GET /api/classrooms/:id/assignments/:assignmentId/progress (stage 7e). */
+export interface MaterialProgress {
+  assignment: TeacherAssignment;
+  students: StudentProgress[];
+  hardCards: HardCard[];
+  /** YYYY-MM-DD: the first day the hard cards are counted from. */
+  hardFrom: string;
+}
+
+/** Each current student's progress on shared material, for the classroom's teacher. */
+export const getMaterialProgress = (classroomId: string, id: string, signal?: AbortSignal) =>
+  apiFetch<{ progress: MaterialProgress }>(`${assignmentAt(classroomId, id)}/progress`, {
+    signal,
+  });

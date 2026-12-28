@@ -25,6 +25,11 @@ export function daysLeftText(daysLeft: number): string {
   return `עוד ${daysLeft} ימים`;
 }
 
+/** When the exam is, in words: "יום שלישי, 5 בינואר 2027. עוד 11 ימים". */
+export function whenText({ examDate, daysLeft }: { examDate: string; daysLeft: number }) {
+  return `${formatDay(examDate)}. ${daysLeftText(daysLeft)}`;
+}
+
 export const cardCountText = (count: number) =>
   counted(count, {
     zero: 'עוד אין כרטיסיות',

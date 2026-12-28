@@ -38,6 +38,9 @@ export const importPath = (examId: string) => `${examPath(examId)}/import`;
 export const CLASSROOMS_PATH = '/classrooms';
 export const NEW_CLASSROOM_PATH = '/classrooms/new';
 export const classroomPath = (id: string) => `${CLASSROOMS_PATH}/${encodeURIComponent(id)}`;
+/** A shared material's progress page, for the classroom's teacher (stage 7e). */
+export const materialProgressPath = (classroomId: string, assignmentId: string) =>
+  `${classroomPath(classroomId)}/materials/${encodeURIComponent(assignmentId)}`;
 
 /**
  * The classrooms screen, for the active profile or (from a guardian) a child, with a join code

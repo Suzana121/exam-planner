@@ -164,6 +164,8 @@ export function createInMemoryStudyRepositories(
 
   const examRepository: ExamRepository = {
     listByOwners: async (ownerIds) => examsOf(ownerIds),
+    listOnDeck: async (deckId, ownerIds) =>
+      (await examsOf(ownerIds)).filter((exam) => exam.deckId === deckId),
     findById: async (id) => {
       const exam = exams.get(id);
       return exam ? toExam(exam) : null;
@@ -252,6 +254,28 @@ export function createInMemoryStudyRepositories(
         counts.set(key, row);
       }
       return [...counts.values()];
+    },
+    hardCards: async (deckId, examIds, from, limit) => {
+      const byCard = new Map<string, { again: number; exams: Set<string> }>();
+      for (const review of reviews.values()) {
+        const card = cards.get(review.cardId);
+        if (review.grade !== 'AGAIN' || review.reviewedOn < from || card?.deckId !== deckId)
+          continue;
+        if (!examIds.includes(review.examId)) continue;
+        const row = byCard.get(card.id) ?? { again: 0, exams: new Set<string>() };
+        row.again += 1;
+        row.exams.add(review.examId);
+        byCard.set(card.id, row);
+      }
+      return [...byCard]
+        .map(([cardId, { again, exams: of }]) => {
+          const { front, back } = cards.get(cardId)!;
+          return { cardId, front, back, again, learners: of.size };
+        })
+        .sort(
+          (a, b) => b.again - a.again || b.learners - a.learners || (a.cardId < b.cardId ? -1 : 1),
+        )
+        .slice(0, limit);
     },
     recordReview: async ({ examId, cardId, reviewId, grade, reviewedOn }, next) => {
       const exam = exams.get(examId);

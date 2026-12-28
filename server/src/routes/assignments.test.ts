@@ -642,3 +642,155 @@ describe('an assigned exam', () => {
     expect(calls.total()).toBe(withOne);
   });
 });
+
+describe("the teacher's view of each student's progress", () => {
+  type Grade = 'AGAIN' | 'HARD' | 'GOOD' | 'EASY';
+  const answer = (agent: Agent, examId: string, cardId: string, grade: Grade) =>
+    agent
+      .post(`/api/exams/${examId}/reviews`)
+      .send({ cardId, grade, reviewId: randomUUID() })
+      .expect(200);
+
+  /** The learner's exam on the shared material, and its cards by front ("a", "b"). */
+  async function sharedExam(agent: Agent) {
+    const [exam] = (await examsOf(agent)).filter((e) => e.from);
+    const { body } = await agent.get(`/api/exams/${exam!.id}/cards`).expect(200);
+    const cardIds = Object.fromEntries(
+      (body.cards as { id: string; front: string }[]).map((card) => [card.front, card.id]),
+    );
+    return { examId: exam!.id, cardIds };
+  }
+
+  const progressOf = (agent: Agent, t: { assignments: string }, assignmentId: string) =>
+    agent.get(`${t.assignments}/${assignmentId}/progress`);
+
+  it('lists every current student with their exam on the material, and the hard cards', async () => {
+    const t = await teacherWithMaterial();
+    const { id } = await share(t);
+    const busy = await student(t.joinCode);
+    const idle = await student(t.joinCode);
+    const gone = await student(t.joinCode);
+
+    const exam = await sharedExam(busy.agent);
+    await answer(busy.agent, exam.examId, exam.cardIds.a!, 'AGAIN');
+    await answer(busy.agent, exam.examId, exam.cardIds.a!, 'AGAIN');
+    await answer(busy.agent, exam.examId, exam.cardIds.b!, 'GOOD');
+    // Practice in the student's own material counts nowhere here.
+    const own = await createExam(busy.agent, { title: 'משלי' });
+    await busy.agent.post(`/api/exams/${own}/cards/import`).send({ text: 'x – 1' });
+    const [ownCard] = (await busy.agent.get(`/api/exams/${own}/cards`)).body.cards;
+    await answer(busy.agent, own, ownCard.id, 'AGAIN');
+
+    const deleted = await sharedExam(gone.agent);
+    await gone.agent.delete(`/api/exams/${deleted.examId}`).expect(204);
+
+    const res = await progressOf(t.agent, t, id).expect(200);
+    const row = (s: { id: string }) =>
+      res.body.progress.students.find((r: { id: string }) => r.id === s.id);
+
+    expect(res.body.progress.assignment).toMatchObject({ id, title: 'גבולות', daysLeft: 14 });
+    expect(res.body.progress.students.map((r: { id: string }) => r.id)).toEqual(
+      [busy, idle, gone].map((s) => s.id),
+    );
+    expect(row(busy)).toEqual({
+      id: busy.id,
+      displayName: 'דנה',
+      joinedAt: expect.any(String),
+      examId: exam.examId,
+      readiness: expect.any(Number),
+      answeredToday: 3,
+      streak: 1,
+      lastPracticedOn: TEST_TODAY,
+    });
+    expect(row(idle)).toMatchObject({
+      readiness: 0,
+      answeredToday: 0,
+      streak: 0,
+      lastPracticedOn: null,
+    });
+    expect(row(gone)).toMatchObject({ examId: null, readiness: null, answeredToday: 0 });
+    expect(res.body.progress.hardCards).toEqual([
+      { cardId: exam.cardIds.a, front: 'a', back: '1', again: 2, learners: 1 },
+    ]);
+    expect(res.body.progress.hardFrom).toBe(addDays(TEST_TODAY, -13));
+  });
+
+  it('counts the learners behind a hard card, most answers first', async () => {
+    const t = await teacherWithMaterial('a – 1\nb – 2\nc – 3');
+    const { id } = await share(t);
+    const first = await student(t.joinCode);
+    const second = await student(t.joinCode);
+    for (const s of [first, second]) {
+      const exam = await sharedExam(s.agent);
+      await answer(s.agent, exam.examId, exam.cardIds.b!, 'AGAIN');
+    }
+    const exam = await sharedExam(first.agent);
+    for (let i = 0; i < 3; i++) await answer(first.agent, exam.examId, exam.cardIds.c!, 'AGAIN');
+
+    const { body } = await progressOf(t.agent, t, id).expect(200);
+    expect(
+      body.progress.hardCards.map((c: { front: string; again: number; learners: number }) => [
+        c.front,
+        c.again,
+        c.learners,
+      ]),
+    ).toEqual([
+      ['c', 3, 1],
+      ['b', 2, 2],
+    ]);
+  });
+
+  it('leaves out students who left', async () => {
+    const t = await teacherWithMaterial();
+    const { id } = await share(t);
+    const s = await student(t.joinCode);
+    await s.agent.delete(`/api/classrooms/${t.classroomId}/students/${s.id}`).expect(204);
+
+    const { body } = await progressOf(t.agent, t, id).expect(200);
+    expect(body.progress.students).toEqual([]);
+    expect(body.progress.hardCards).toEqual([]);
+  });
+
+  it('is for the teacher only, and 404 for a material not shared here', async () => {
+    const t = await teacherWithMaterial();
+    const { id } = await share(t);
+    const s = await student(t.joinCode);
+    const stranger = await signUpGuardian(app, 'TEACHER');
+
+    await progressOf(s.agent, t, id).expect(404);
+    await progressOf(stranger.agent, t, id).expect(404);
+    const unknown = await progressOf(t.agent, t, randomUUID()).expect(404);
+    expect(unknown.body.error).toMatch(/כבר לא משותף/);
+
+    // A material shared in the teacher's other classroom is not this classroom's.
+    const { body } = await t.agent
+      .post('/api/classrooms')
+      .send({ schoolName: 'מכללת ספיר', subject: 'חדו"א 2' })
+      .expect(201);
+    const other = `/api/classrooms/${body.classroom.id}/assignments`;
+    const elsewhere = await t.agent.post(other).send({ examId: t.examId }).expect(201);
+    await progressOf(t.agent, t, elsewhere.body.assignment.id).expect(404);
+  });
+
+  it('makes the same number of queries however many students there are', async () => {
+    const t = await teacherWithMaterial();
+    const { id } = await share(t);
+    const first = await student(t.joinCode);
+    const exam = await sharedExam(first.agent);
+    await answer(first.agent, exam.examId, exam.cardIds.a!, 'AGAIN');
+    const { classrooms } = services.classrooms;
+    const { exams, progress } = services.study;
+    const calls = countCalls([classrooms, exams, progress]);
+
+    calls.reset();
+    await progressOf(t.agent, t, id).expect(200);
+    const withOne = calls.total();
+    for (let i = 0; i < 3; i++) await student(t.joinCode);
+    calls.reset();
+    await progressOf(t.agent, t, id).expect(200);
+
+    expect(calls.total()).toBe(withOne);
+    // classroom, assignment, students, exams on the deck, progress, answers, hard cards.
+    expect(withOne).toBe(7);
+  });
+});

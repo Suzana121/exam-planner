@@ -31,9 +31,6 @@ type TeacherView = Extract<ClassroomView, { role: 'teacher' }>;
 type LearnerView = Extract<ClassroomView, { role: 'learner' }>;
 type SetTeacherView = (update: (view: TeacherView) => TeacherView) => void;
 
-/** What comes with per-student progress (7e); said once, instead of an empty tab. */
-const LATER_FOR_TEACHER = 'בהמשך יופיע כאן גם מה כל תלמיד ותלמידה כבר יודעים.';
-
 /** /classrooms/:id: the teacher runs the classroom; a learner (or their guardian) sees it. */
 export function ClassroomPage() {
   const id = useParams().id ?? '';
@@ -126,8 +123,6 @@ function TeacherClassroomPage({ view, setView }: { view: TeacherView; setView: S
         assignments={assignments}
         setAssignments={setAssignments}
       />
-
-      <p className="panel-note">{LATER_FOR_TEACHER}</p>
 
       <DeleteClassroom classroom={classroom} />
     </div>

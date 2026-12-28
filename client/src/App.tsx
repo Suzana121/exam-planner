@@ -18,6 +18,11 @@ import { Profiles } from './pages/Profiles';
 import { Register } from './pages/Register';
 import { AppShell } from './shell/AppShell';
 
+// Teacher-only, opened now and then.
+const MaterialProgressPage = lazy(() =>
+  import('./pages/MaterialProgress').then((module) => ({ default: module.MaterialProgressPage })),
+);
+
 // Importing is visited now and then, so its screen loads only when opened.
 const ImportCards = lazy(() =>
   import('./pages/ImportCards').then((module) => ({ default: module.ImportCards })),
@@ -64,6 +69,14 @@ export default function App() {
               <Route element={<RequireGuardian />}>
                 <Route path="children" element={<Children />} />
                 <Route path="classrooms/new" element={<NewClassroom />} />
+                <Route
+                  path="classrooms/:id/materials/:assignmentId"
+                  element={
+                    <Suspense fallback={null}>
+                      <MaterialProgressPage />
+                    </Suspense>
+                  }
+                />
               </Route>
             </Route>
           </Route>

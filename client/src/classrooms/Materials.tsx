@@ -16,8 +16,8 @@ import { FormError } from '../components/FormError';
 import { MinutesField } from '../components/MinutesField';
 import { textOf, useFormAction } from '../hooks/useFormAction';
 import { useSaving } from '../hooks/useSaving';
-import { cardCountText, daysLeftText, formatDay, localToday, minExamDate } from '../lib/format';
-import { examPath, NEW_EXAM_PATH } from '../lib/paths';
+import { cardCountText, localToday, minExamDate, whenText } from '../lib/format';
+import { examPath, materialProgressPath, NEW_EXAM_PATH } from '../lib/paths';
 import { useOwnExams } from '../shell/AppShell';
 import { isOwnMaterialWithCards, shareableExams, withAssignment } from './assignments';
 
@@ -28,11 +28,6 @@ export type SetAssignments = (
 
 const SHARE_KEEP = ['examId', 'examDate', 'dailyMinutes'];
 const EDIT_KEEP = ['title', 'examDate'];
-
-/** When the exam is, in words: "יום שלישי, 5 בינואר 2027. עוד 11 ימים". */
-function whenText({ examDate, daysLeft }: { examDate: string; daysLeft: number }) {
-  return `${formatDay(examDate)}. ${daysLeftText(daysLeft)}`;
-}
 
 /** The teacher's view: what the classroom studies, and a form to share more. */
 export function TeacherMaterials({
@@ -129,6 +124,13 @@ const AssignmentRow = memo(function AssignmentRow({
         />
       ) : (
         <div className="row-actions">
+          <Link
+            to={materialProgressPath(classroomId, id)}
+            className="link"
+            aria-label={`ההתקדמות של התלמידים ב${title}`}
+          >
+            ההתקדמות
+          </Link>
           {sourceExamId ? (
             <Link to={examPath(sourceExamId)} className="link">
               עריכת הכרטיסיות

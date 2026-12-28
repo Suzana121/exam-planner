@@ -10,9 +10,12 @@ import type {
 import * as schemas from '../classrooms/schemas.js';
 import type { ExamAccess } from '../exams/access.js';
 import { assertDateChangeAllowed, assertNotPast } from '../exams/dates.js';
-import type { CardRepository } from '../exams/repository.js';
+import type { CardRepository, ExamRepository } from '../exams/repository.js';
 import { AppError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
+import { HARD_CARDS_LIMIT, hardCardsFrom, studentProgress } from '../study/classProgress.js';
+import type { ProgressRepository } from '../study/repository.js';
+import { summarizeExams } from '../study/summary.js';
 import type { LearnerAccess } from '../users/access.js';
 import { toExamBody } from './exams.js';
 
@@ -22,6 +25,7 @@ export interface AssignmentsDeps {
   learners: LearnerAccess;
   exams: ExamAccess;
   cards: CardRepository;
+  study: { exams: ExamRepository; progress: ProgressRepository };
   today: () => CalendarDay;
 }
 
@@ -60,7 +64,7 @@ const ASSIGNMENT_NOT_FOUND =
  * only get their exam for it back. Everyone else gets 404.
  */
 export function assignmentsRouter(deps: AssignmentsDeps): Router {
-  const { classrooms, access, learners, exams, cards, today } = deps;
+  const { classrooms, access, learners, exams, cards, study, today } = deps;
   const router = Router({ mergeParams: true });
 
   router.get('/', validate({ params: schemas.classroomParams }), async (req, res) => {
@@ -69,6 +73,44 @@ export function assignmentsRouter(deps: AssignmentsDeps): Router {
     const day = today();
     res.json({ assignments: list.map((a) => toTeacherAssignment(a, day)) });
   });
+
+  /**
+   * Stage 7e: each current student's progress on the material, from their exam on the
+   * teacher's deck only, and the cards the class answered AGAIN most. Seven queries however many
+   * students (a route test counts them).
+   */
+  router.get(
+    '/:assignmentId/progress',
+    validate({ params: schemas.assignmentParams }),
+    async (req, res) => {
+      const day = today();
+      const classroom = await access.teacher(authOf(res).user, req.params.id);
+      const [assignment, students] = await Promise.all([
+        classrooms.findAssignment(classroom, req.params.assignmentId),
+        classrooms.listStudents(classroom.id),
+      ]);
+      if (!assignment) throw new AppError(404, ASSIGNMENT_NOT_FOUND);
+
+      const onDeck = await study.exams.listOnDeck(
+        assignment.deckId,
+        students.map((student) => student.id),
+      );
+      const hardFrom = hardCardsFrom(day);
+      const examIds = onDeck.map((exam) => exam.id);
+      const [summary, hardCards] = await Promise.all([
+        summarizeExams(study, onDeck, day),
+        study.progress.hardCards(assignment.deckId, examIds, hardFrom, HARD_CARDS_LIMIT),
+      ]);
+      res.json({
+        progress: {
+          assignment: toTeacherAssignment(assignment, day),
+          students: studentProgress(students, onDeck, summary),
+          hardCards,
+          hardFrom,
+        },
+      });
+    },
+  );
 
   router.post(
     '/',

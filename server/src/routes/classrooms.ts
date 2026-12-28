@@ -8,7 +8,8 @@ import { failureLimiter, type RateLimitOptions } from '../http/rateLimit.js';
 import { validate } from '../http/validate.js';
 import type { CalendarDay } from '../calendar/day.js';
 import type { ExamAccess } from '../exams/access.js';
-import type { CardRepository } from '../exams/repository.js';
+import type { CardRepository, ExamRepository } from '../exams/repository.js';
+import type { ProgressRepository } from '../study/repository.js';
 import type { LearnerAccess } from '../users/access.js';
 import { assignmentsRouter, toLearnerAssignment, toTeacherAssignment } from './assignments.js';
 
@@ -26,6 +27,8 @@ export interface ClassroomsDeps extends ClassroomServices {
   /** For sharing an exam's deck (stage 7d). */
   exams: ExamAccess;
   cards: CardRepository;
+  /** For the teacher's view of each student's progress on shared material (stage 7e). */
+  study: { exams: ExamRepository; progress: ProgressRepository };
   /** Today in the app's time zone: a join gets the assignments whose date has not passed. */
   today: () => CalendarDay;
 }
@@ -72,12 +75,12 @@ const countsAsGuess = (status: number) => COUNTED_STATUSES.has(status);
  * Mount behind `requireAuth`.
  */
 export function classroomsRouter(deps: ClassroomsDeps): Router {
-  const { classrooms, learners, randomCode, joinRateLimit, exams, cards, today } = deps;
+  const { classrooms, learners, randomCode, joinRateLimit, exams, cards, study, today } = deps;
   const access = createClassroomAccess({ classrooms, learners });
   const router = Router();
   router.use(
     '/:id/assignments',
-    assignmentsRouter({ classrooms, access, learners, exams, cards, today }),
+    assignmentsRouter({ classrooms, access, learners, exams, cards, study, today }),
   );
 
   // Per family, so one child guessing does not lock out another family on the same network;

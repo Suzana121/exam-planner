@@ -26,6 +26,17 @@ export type RecordedReview =
 /** How many answers an exam got on one day. */
 export type ExamDayAnswers = DayAnswers & { examId: string };
 
+/** A card that many AGAIN answers went to, over several learners' exams. */
+export interface HardCard {
+  cardId: string;
+  front: string;
+  back: string;
+  /** AGAIN answers to the card in the period. */
+  again: number;
+  /** How many of the exams (one per learner) gave them. */
+  learners: number;
+}
+
 /** Study progress of an exam's cards. Every method is scoped by examId. */
 export interface ProgressRepository {
   listByExam(examId: string): Promise<CardProgress[]>;
@@ -36,6 +47,16 @@ export interface ProgressRepository {
    * `[examId, reviewedOn]` index. Days without answers are left out.
    */
   answersByDay(examIds: string[], from: CalendarDay): Promise<ExamDayAnswers[]>;
+  /**
+   * The deck's cards with the most AGAIN answers in these exams from `from` (inclusive) on, in
+   * one query: most answers first, then most learners, then card id. At most `limit`.
+   */
+  hardCards(
+    deckId: string,
+    examIds: string[],
+    from: CalendarDay,
+    limit: number,
+  ): Promise<HardCard[]>;
   /**
    * In one transaction, with the exam locked: unless `reviewId` was seen before, computes the
    * card's next progress with `next` (given its current progress, or null for a new card),

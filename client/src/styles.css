@@ -3243,7 +3243,7 @@ h3.doc-content {
 
 .student-name {
   font-weight: 600;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .student-joined {
@@ -3417,4 +3417,157 @@ h3.doc-content {
     grid-template-columns: minmax(0, 1fr) 12rem;
     align-items: start;
   }
+}
+
+/* A shared material's progress (stage 7e): the students' table, and the cards the class finds
+   hard beside it from 64rem. */
+.material-progress-layout {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 90rem) {
+  .material-progress-layout {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
+}
+
+/* The table stacks by the panel's own width, so the sidebar and side column are counted. */
+.students-panel {
+  container-type: inline-size;
+}
+
+.student-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.student-table th,
+.student-table td {
+  padding: 0.75rem 0.5rem;
+  text-align: start;
+  vertical-align: middle;
+}
+
+.student-table thead th {
+  padding-block-start: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.student-table tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+.student-name {
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+.student-readiness {
+  min-inline-size: 8rem;
+}
+
+.student-table .number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.student-table tr[data-deleted] .student-name,
+.student-deleted {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* In a narrow panel each row stacks: the name, then each value with its column's name. */
+@container (max-width: 34rem) {
+  .student-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .student-table tbody tr {
+    display: grid;
+    gap: 0.375rem;
+    padding-block: 0.875rem;
+  }
+
+  .student-table th,
+  .student-table td {
+    padding: 0;
+  }
+
+  /* Flex, not display: contents, which takes a cell out of the accessibility tree. */
+  .student-table td[data-label] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .student-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+  }
+
+  .student-readiness .readiness {
+    flex: 0 1 12rem;
+  }
+}
+
+/* What the class finds hard: each card as front over back, its count in the error colour that
+   design.md keeps for "how many got it wrong". */
+.hard-card-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.hard-card {
+  display: grid;
+  gap: 0.25rem;
+  padding-block: 0.875rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.hard-card:last-child {
+  border-bottom: 0;
+  padding-block-end: 0;
+}
+
+.hard-card-front {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hard-card-back {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.hard-card-count {
+  justify-self: start;
+  margin-block-start: 0.25rem;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: var(--error-tint);
+  color: var(--error);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
