@@ -11,6 +11,7 @@ import {
   type ExamInput,
 } from '../api/exams';
 import { useSession } from '../auth/AuthContext';
+import { DateField } from '../components/DateField';
 import { Field } from '../components/Field';
 import { MinutesField } from '../components/MinutesField';
 import { FormError } from '../components/FormError';
@@ -119,10 +120,9 @@ function ExamFormPage({ title, exam, backTo, save }: ExamFormPageProps) {
                 defaultValue={state.values.title ?? exam?.title}
               />
               {/* An exam whose day has passed can still be renamed without picking a new date. */}
-              <Field
+              <DateField
                 label="תאריך המבחן"
                 name="examDate"
-                type="date"
                 required
                 min={minExamDate(exam?.examDate, localToday())}
                 defaultValue={state.values.examDate ?? exam?.examDate}

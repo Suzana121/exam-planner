@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
-import { addDays } from '../calendar/day.js';
+import { addDays, type CalendarDay } from '../calendar/day.js';
 import { MAX_CARDS_PER_DECK } from '../exams/schemas.js';
 import { signUpGuardian } from '../test/family.js';
 import { createTestServices, TEST_TODAY } from '../test/services.js';
@@ -10,9 +10,12 @@ type Agent = Awaited<ReturnType<typeof signUpGuardian>>['agent'];
 
 let services: ReturnType<typeof createTestServices>;
 let app: ReturnType<typeof createApp>;
+let today: CalendarDay;
 
 beforeEach(() => {
   services = createTestServices();
+  today = TEST_TODAY;
+  services.study.today = () => today;
   app = createApp(services);
 });
 
@@ -86,7 +89,16 @@ describe('two exams on one deck', () => {
     ]);
     expect(listA.body.exams[0]).toMatchObject({ cardCount: 3, answeredToday: 1 });
     expect(listB.body.exams[0]).toMatchObject({ cardCount: 3, answeredToday: 0, readiness: 0 });
-    expect(listA.body.exams[0].readiness).toBeGreaterThan(0);
+
+    // Remembered again the next day, the card counts as ready, for the first learner only.
+    today = addDays(TEST_TODAY, 1);
+    await answer(a, examA, first!).expect(200);
+    const [nextA, nextB] = await Promise.all([
+      a.get('/api/exams').expect(200),
+      b.get('/api/exams').expect(200),
+    ]);
+    expect(nextA.body.exams[0].readiness).toBeGreaterThan(0);
+    expect(nextB.body.exams[0].readiness).toBe(0);
 
     const sessionB = await b.get(`/api/exams/${examB}/session`).expect(200);
     expect(sessionB.body.session.answeredToday).toBe(0);

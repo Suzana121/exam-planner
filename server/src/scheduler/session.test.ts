@@ -105,6 +105,47 @@ describe('buildDailySession', () => {
     ]);
   });
 
+  describe('learning more today (moreNew)', () => {
+    // 8 cards, 14 days: 1 new card a day. Today's one was answered GOOD.
+    const exam = { examDate: inDays(14), dailyMinutes: 1 };
+    const progress = [
+      seen('n1', { introducedOn: today, lastReviewedOn: today, dueDate: inDays(1) }),
+    ];
+    const deck = cards(8, 'n');
+
+    it('has nothing left after today’s share, and says how many unseen cards remain', () => {
+      const session = buildDailySession({ cards: deck, progress, today, exam });
+      expect(session.items).toEqual([]);
+      expect(session.moreNewCards).toBe(5);
+    });
+
+    it('brings the next new cards forward, past the daily time', () => {
+      const session = buildDailySession({ cards: deck, progress, today, exam, moreNew: 5 });
+      expect(ids(session)).toEqual(['n2', 'n3', 'n4', 'n5', 'n6']);
+      expect(session.overCapacity).toBeNull();
+      expect(session.moreNewCards).toBe(2);
+    });
+
+    it('stops at the cards that are left', () => {
+      const almost = deck.slice(0, 3);
+      const session = buildDailySession({ cards: almost, progress, today, exam, moreNew: 5 });
+      expect(ids(session)).toEqual(['n2', 'n3']);
+      expect(session.moreNewCards).toBe(0);
+    });
+
+    it('adds nothing on the exam day', () => {
+      const session = buildDailySession({
+        cards: deck,
+        progress,
+        today: inDays(14),
+        exam,
+        moreNew: 5,
+      });
+      expect(session.items.some((i) => i.kind === 'new')).toBe(false);
+      expect(session.moreNewCards).toBe(0);
+    });
+  });
+
   it('treats a card due after a moved-forward exam as due on the last study day', () => {
     const progress = [seen('r1', { dueDate: inDays(30) })];
     const session = buildDailySession({

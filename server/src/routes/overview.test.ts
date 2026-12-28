@@ -61,7 +61,8 @@ describe('GET /api/overview', () => {
         answeredToday: 1,
         week: expect.any(Array),
         exams: [
-          expect.objectContaining({ id: math, title: 'חשבון', readiness: 50, answeredToday: 1 }),
+          // The card answered today was met today: not ready yet.
+          expect.objectContaining({ id: math, title: 'חשבון', readiness: 0, answeredToday: 1 }),
           expect.objectContaining({
             title: 'אנגלית',
             cardCount: 0,
@@ -131,7 +132,7 @@ describe('GET /api/exams with progress', () => {
     const viaGuardian = await family.agent.get(`/api/exams?learnerId=${noa.id}`).expect(200);
 
     expect(own.body.exams).toEqual([
-      expect.objectContaining({ id: math, cardCount: 4, readiness: 25, answeredToday: 1 }),
+      expect.objectContaining({ id: math, cardCount: 4, readiness: 0, answeredToday: 1 }),
     ]);
     expect(own.body.learner).toEqual({
       streak: 1,

@@ -266,7 +266,7 @@ const PLAN_TEXT = {
 } as const;
 
 function TodayPlan({ exam, loadKey }: { exam: ExamListItem; loadKey: string }) {
-  const [load] = useLoad((signal) => getStudySession(exam.id, false, signal), loadKey);
+  const [load] = useLoad((signal) => getStudySession(exam.id, 'plan', signal), loadKey);
 
   if (load.status === 'error') {
     return (

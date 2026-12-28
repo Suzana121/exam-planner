@@ -1,6 +1,6 @@
 import { addDays, daysBetween, type CalendarDay } from '../calendar/day.js';
 import { newCardsLeftToday, planNewCards } from './plan.js';
-import { openReviews, splitDeck } from './deck.js';
+import { openReviews, splitDeck, upcomingReviewDays } from './deck.js';
 import { minutesFor } from './session.js';
 import {
   daysLeftUntil,
@@ -51,10 +51,16 @@ interface Input {
   exam: ExamPlan;
 }
 
-/** Latest answer GOOD or EASY, and not overdue (or already checked in the final window). */
+/**
+ * Latest answer GOOD or EASY on a day after the card was introduced, and not overdue (or already
+ * checked in the final window). A card met only today is still being learned, however it went:
+ * remembering it a minute after reading it says little about the exam.
+ */
 function isMastered(p: CardProgress, timeline: Timeline, today: CalendarDay): boolean {
   return (
-    isPass(p.lastGrade) && (isCheckedForExam(p, timeline) || effectiveDue(p, timeline) >= today)
+    isPass(p.lastGrade) &&
+    p.lastReviewedOn > p.introducedOn &&
+    (isCheckedForExam(p, timeline) || effectiveDue(p, timeline) >= today)
   );
 }
 
@@ -77,17 +83,20 @@ function analyse({ cards, progress, today, exam }: Input) {
   const timeline = examTimeline(exam.examDate);
   const { seen } = splitDeck(cards, progress);
   // On the exam day and after it nothing is due any more.
-  const open = today < exam.examDate ? openReviews(seen, today, timeline) : [];
+  const beforeExam = today < exam.examDate;
+  const open = beforeExam ? openReviews(seen, today, timeline) : [];
+  const reviewDays = beforeExam ? upcomingReviewDays(seen, today, timeline) : [];
   const mastered = seen.filter((p) => isMastered(p, timeline, today)).length;
-  return { timeline, seen, open, mastered };
+  return { timeline, seen, open, reviewDays, mastered };
 }
 
 const percent = (part: number, total: number) => (total ? Math.round((100 * part) / total) : 0);
 
 /**
  * Readiness, 0–100: the share of ALL the exam's cards that are mastered, i.e. whose latest
- * answer was GOOD or EASY and that are not overdue (or were already checked in the final
- * window). Cards never seen count against it: an unseen card cannot be recalled in the exam.
+ * answer, on a day after the card was introduced, was GOOD or EASY and that are not overdue (or
+ * were already checked in the final window). Cards never seen count against it: an unseen card
+ * cannot be recalled in the exam.
  */
 export function readiness(input: Input): number {
   return percent(analyse(input).mastered, input.cards.length);
@@ -95,17 +104,15 @@ export function readiness(input: Input): number {
 
 /**
  * The expected work for the coming days (today first, the day before the exam last): new cards
- * by the even-spread plan, and reviews by today's known due dates. Reviews that future answers
- * will create are not modelled, so later days are a lower bound.
+ * by the even-spread plan, and reviews by today's known due dates. Cards answered today count
+ * on the day they are due next (not today: today's answer was their review). Reviews that
+ * future answers will create are not modelled, so later days are a lower bound.
  */
 export function forecast(input: Input, analysis = analyse(input)): ForecastDay[] {
   const { cards, today, exam } = input;
-  const { timeline, seen, open } = analysis;
+  const { timeline, seen, reviewDays } = analysis;
   const reviewsOn = new Map<CalendarDay, number>();
-  for (const p of open) {
-    const day = effectiveDue(p, timeline) < today ? today : effectiveDue(p, timeline);
-    reviewsOn.set(day, (reviewsOn.get(day) ?? 0) + 1);
-  }
+  for (const day of reviewDays) reviewsOn.set(day, (reviewsOn.get(day) ?? 0) + 1);
   const introducedToday = seen.filter((p) => p.introducedOn === today).length;
   let notIntroduced = cards.length - seen.length;
   const length = Math.min(FORECAST_DAYS, daysLeftUntil(today, timeline.lastStudyDay));

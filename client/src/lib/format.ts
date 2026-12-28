@@ -110,6 +110,12 @@ export const tomorrowText = (daysLeft: number) =>
     many: (n) => `מחר ממשיכים, ויישארו עוד ${n} ימים למבחן.`,
   });
 
+/**
+ * Keeps a spaced dash with the words after it ("חדו״א 1 – גבולות"), so a narrow line breaks
+ * before the dash instead of leaving it alone at the end of a line.
+ */
+export const keepDashWithNext = (text: string) => text.replace(/ ([–—]) /g, ' $1\u00a0');
+
 /** What a tear-off calendar sheet shows: the days left, or a word on the day itself and after. */
 export function sheetOf(daysLeft: number): { big: string; unit?: string } {
   if (daysLeft < 0) return { big: '✓', unit: 'עבר' };

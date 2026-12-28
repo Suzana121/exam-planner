@@ -39,6 +39,20 @@ describe('readiness', () => {
     expect(readinessOf(deck.length, progress, today, exam.examDate)).toBe(40);
   });
 
+  it('does not count a card met only today, however it was answered', () => {
+    const progress = [
+      seen('a', {
+        introducedOn: today,
+        lastReviewedOn: today,
+        lastGrade: 'EASY',
+        dueDate: inDays(3),
+      }),
+      seen('b'),
+    ];
+    expect(readiness({ cards: [{ id: 'a' }, { id: 'b' }], progress, today, exam })).toBe(50);
+    expect(readinessOf(2, progress, today, exam.examDate)).toBe(50);
+  });
+
   it('is 0 for an empty deck', () => {
     expect(readiness({ cards: [], progress: [], today, exam })).toBe(0);
   });
@@ -91,6 +105,17 @@ describe('forecast', () => {
       { day: inDays(1), newCards: 2, reviews: 0, minutes: 1 },
       { day: inDays(2), newCards: 2, reviews: 1, minutes: 1 },
     ]);
+  });
+
+  it('counts cards answered today on the day they are due next, not today', () => {
+    const progress = [
+      // New today, answered GOOD: due tomorrow.
+      seen('t1', { introducedOn: today, lastReviewedOn: today, dueDate: inDays(1) }),
+      // Answered AGAIN today: it comes back in today's session, not as a forecast review.
+      seen('t2', { lastReviewedOn: today, lastGrade: 'AGAIN', dueDate: today }),
+    ];
+    const days = forecast({ cards: [{ id: 't1' }, { id: 't2' }], progress, today, exam });
+    expect(days.slice(0, 2).map((d) => d.reviews)).toEqual([0, 1]);
   });
 
   it('stops at the day before the exam and is empty on the exam day', () => {

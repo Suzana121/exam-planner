@@ -14,8 +14,10 @@
  *    AGAIN brings the card back in the same session and keeps it due.
  * 6. Exam day: an optional "last look" at the weakest cards (half the daily time), nothing is
  *    rescheduled. After the exam: nothing is planned.
- * 7. Readiness (0–100) = share of all cards whose latest answer was GOOD/EASY and that are not
- *    overdue.
+ * 7. Readiness (0–100) = share of all cards whose latest answer, on a day after the card was
+ *    introduced, was GOOD/EASY and that are not overdue.
+ * 8. "Learn more" brings MORE_NEW_CARDS new cards forward today; nothing about it is stored, so
+ *    the following days' share shrinks by itself (guarantee 3).
  */
 export { gradeCard, MIN_EASE } from './grade.js';
 export { planNewCards } from './plan.js';
@@ -30,6 +32,7 @@ export {
 export {
   buildDailySession,
   minutesFor,
+  MORE_NEW_CARDS,
   SECONDS_PER_NEW_CARD,
   SECONDS_PER_REVIEW,
   type DailySession,

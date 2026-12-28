@@ -20,6 +20,8 @@ export interface StudySession {
   minutes: number;
   answeredToday: number;
   overCapacity: { deferred: number; minutesNeeded: number } | null;
+  /** How many new cards "learn more" would bring forward now; 0 when none can. */
+  moreNewCards: number;
   /** All the exam's cards, due today or not. */
   totalCards: number;
 }
@@ -67,11 +69,20 @@ export interface ExamProgress {
 
 const studyPath = (examId: string, rest: string) => `${examApiPath(examId)}/${rest}`;
 
-/** `extra`: ignore the daily time, the learner chose to keep going. */
-export const getStudySession = (examId: string, extra: boolean, signal?: AbortSignal) =>
-  apiFetch<{ session: StudySession }>(studyPath(examId, extra ? 'session?extra=true' : 'session'), {
-    signal,
-  });
+/**
+ * `plan`: today's plan within the daily time. `all`: the whole plan, past the daily time (the
+ * learner chose to keep going). `more`: today's plan done, the learner asked for more new cards.
+ */
+export type SessionRequest = 'plan' | 'all' | 'more';
+
+const SESSION_QUERY: Record<SessionRequest, string> = {
+  plan: 'session',
+  all: 'session?extra=true',
+  more: 'session?more=true',
+};
+
+export const getStudySession = (examId: string, request: SessionRequest, signal?: AbortSignal) =>
+  apiFetch<{ session: StudySession }>(studyPath(examId, SESSION_QUERY[request]), { signal });
 
 /** `reviewId` is made once per answer and sent again on retry, so the server applies it once. */
 export const postReview = (
