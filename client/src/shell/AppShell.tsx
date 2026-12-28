@@ -10,24 +10,28 @@ import {
   type MouseEvent,
 } from 'react';
 import { Link, NavLink, Outlet, useMatch, useNavigate } from 'react-router';
-import type { Session } from '../api/auth';
+import { updateAccountType, type AccountType, type Session } from '../api/auth';
 import { messageOf } from '../api/client';
 import { listExams } from '../api/exams';
 import { useAuth } from '../auth/AuthContext';
 import { FormError } from '../components/FormError';
 import { useLoad, type Load } from '../hooks/useLoad';
+import { useSaving } from '../hooks/useSaving';
+import { ACCOUNT_TYPE_OPTIONS } from '../lib/accountTypes';
 import { daysLeftShortText } from '../lib/format';
 import { examPath, NEW_EXAM_PATH } from '../lib/paths';
 import { Icon } from './Icon';
 import { LeaveGuardContext, useAskBeforeLeaving, useLeaveGuard } from './leaveGuard';
 import { Logo } from './Logo';
 import {
+  accountMenu,
   focusExamOf,
   mainLinks,
   ROLE_LABEL,
   roleOf,
   tabLinks,
   upcomingExams,
+  type AccountMenu,
   type NavLinkItem,
   type ShellRole,
 } from './nav';
@@ -76,7 +80,9 @@ function SignedInShell({ session }: { session: Session }) {
   const refresh = useCallback(() => setRevision((n) => n + 1), []);
   const ownExams = useMemo(() => ({ load: exams, refresh }), [exams, refresh]);
   const list = exams.status === 'ready' ? exams.data.exams : [];
+  // Worked out once, so the sidebar and the phone's menu offer the same.
   const role = roleOf(session);
+  const menu = accountMenu(session);
   const focus = focusExamOf(list);
   // Practice takes the whole phone screen: its answers sit at the bottom, under the thumb.
   const focusMode = useMatch('/exams/:examId/practice') !== null;
@@ -111,7 +117,7 @@ function SignedInShell({ session }: { session: Session }) {
             <Logo daysLeft={focus?.daysLeft} />
             <nav aria-label="ניווט ראשי">
               <ul>
-                {mainLinks(role, focus).map((link) => (
+                {mainLinks(session, focus).map((link) => (
                   <li key={link.to}>
                     <NavLink to={link.to} end={link.end} className="sidebar-link">
                       {link.label}
@@ -144,7 +150,7 @@ function SignedInShell({ session }: { session: Session }) {
             </section>
             <div className="sidebar-account">
               <Who session={session} role={role} />
-              <AccountActions session={session} role={role} />
+              <AccountActions session={session} menu={menu} />
             </div>
           </aside>
 
@@ -154,7 +160,7 @@ function SignedInShell({ session }: { session: Session }) {
           </main>
 
           {focusMode ? null : (
-            <TabBar session={session} role={role} links={tabLinks(role, focus)} />
+            <TabBar session={session} role={role} menu={menu} links={tabLinks(session)} />
           )}
         </div>
       </LeaveGuardContext>
@@ -194,8 +200,8 @@ function Who({ session, role }: { session: Session; role: ShellRole }) {
   );
 }
 
-/** Switch profile, the family (until there is one, from here), sign out. */
-function AccountActions({ session, role }: { session: Session; role: ShellRole }) {
+/** The account type, switch profile, the family (until there is one, from here), sign out. */
+function AccountActions({ session, menu }: { session: Session; menu: AccountMenu }) {
   const { signOut } = useAuth();
   const navigate = useNavigate();
   const askBeforeLeaving = useAskBeforeLeaving();
@@ -212,12 +218,13 @@ function AccountActions({ session, role }: { session: Session; role: ShellRole }
 
   return (
     <div className="account-actions">
+      {menu.changeType ? <AccountTypeSelect current={session.user.accountType} /> : null}
       {session.profiles.length > 1 ? (
         <Link to="/profiles" className="link">
           החלפת פרופיל
         </Link>
       ) : null}
-      {role === 'learner' ? (
+      {menu.addChild ? (
         <Link to="/children" className="link">
           הוספת פרופיל לילד
         </Link>
@@ -238,14 +245,51 @@ function AccountActions({ session, role }: { session: Session; role: ShellRole }
   );
 }
 
+/**
+ * An adult changes what the app is shaped for. Only the view changes: permissions do not
+ * depend on the type. The answer is the new session, so the nav follows at once.
+ */
+function AccountTypeSelect({ current }: { current: AccountType }) {
+  const { setSession } = useAuth();
+  const id = useId();
+  const errorId = `${id}-error`;
+  const [saving, error, change] = useSaving(async (accountType: AccountType) => {
+    setSession(await updateAccountType(accountType));
+  });
+
+  return (
+    <div className="field account-type">
+      <label htmlFor={id}>סוג החשבון</label>
+      <select
+        id={id}
+        value={current}
+        disabled={saving}
+        aria-busy={saving || undefined}
+        aria-describedby={error ? errorId : undefined}
+        // The options are the account types, so the value is one of them.
+        onChange={(event) => void change(event.target.value as AccountType)}
+      >
+        {ACCOUNT_TYPE_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <FormError id={errorId} message={error} />
+    </div>
+  );
+}
+
 /** Phones: up to three links and the account menu, icon above label. */
 function TabBar({
   session,
   role,
+  menu,
   links,
 }: {
   session: Session;
   role: ShellRole;
+  menu: AccountMenu;
   links: NavLinkItem[];
 }) {
   const menuId = useId();
@@ -281,7 +325,7 @@ function TabBar({
         }}
       >
         <Who session={session} role={role} />
-        <AccountActions session={session} role={role} />
+        <AccountActions session={session} menu={menu} />
       </div>
     </>
   );

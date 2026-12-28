@@ -3,16 +3,25 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { GuestOnly, RequireGuardian, RequireSession } from './auth/guards';
 import { Children } from './pages/Children';
+import { ClassroomPage } from './pages/ClassroomPage';
+import { Classrooms } from './pages/Classrooms';
 import { ExamPage } from './pages/ExamPage';
 import { EditExam, NewExam } from './pages/ExamForm';
 import { ExamProgressPage } from './pages/ExamProgress';
 import { Home } from './pages/Home';
+import { Join } from './pages/Join';
 import { Landing } from './pages/Landing';
 import { Login } from './pages/Login';
+import { NewClassroom } from './pages/NewClassroom';
 import { PracticePage } from './pages/Practice';
 import { Profiles } from './pages/Profiles';
 import { Register } from './pages/Register';
 import { AppShell } from './shell/AppShell';
+
+// Teacher-only, opened now and then.
+const MaterialProgressPage = lazy(() =>
+  import('./pages/MaterialProgress').then((module) => ({ default: module.MaterialProgressPage })),
+);
 
 // Importing is visited now and then, so its screen loads only when opened.
 const ImportCards = lazy(() =>
@@ -54,8 +63,20 @@ export default function App() {
                   </Suspense>
                 }
               />
+              <Route path="classrooms" element={<Classrooms />} />
+              <Route path="classrooms/:id" element={<ClassroomPage />} />
+              <Route path="join" element={<Join />} />
               <Route element={<RequireGuardian />}>
                 <Route path="children" element={<Children />} />
+                <Route path="classrooms/new" element={<NewClassroom />} />
+                <Route
+                  path="classrooms/:id/materials/:assignmentId"
+                  element={
+                    <Suspense fallback={null}>
+                      <MaterialProgressPage />
+                    </Suspense>
+                  }
+                />
               </Route>
             </Route>
           </Route>

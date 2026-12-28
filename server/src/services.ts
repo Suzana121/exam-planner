@@ -8,6 +8,8 @@ import {
   createPrismaCardRepository,
   createPrismaExamRepository,
 } from './exams/prismaRepository.js';
+import { randomJoinCode } from './classrooms/joinCode.js';
+import { createPrismaClassroomRepository } from './classrooms/prismaRepository.js';
 import { createDocumentReader } from './exams/import/documents/worker.js';
 import type { PrismaClient } from './generated/prisma/client.js';
 import { createPrismaProgressRepository } from './study/prismaRepository.js';
@@ -40,6 +42,15 @@ export function buildServices(env: Env, prisma: PrismaClient): Services {
     documents: {
       reader: createDocumentReader(),
       rateLimit: { windowMs: 10 * 60 * 1000, limit: 20 },
+    },
+    classrooms: {
+      classrooms: createPrismaClassroomRepository(prisma),
+      randomCode: () => randomJoinCode(),
+      // 10 wrong codes per family and 30 per IP in 15 minutes: guessing ~1e9 codes is hopeless.
+      joinRateLimit: {
+        perFamily: { windowMs: FIFTEEN_MINUTES, limit: 10 },
+        perIp: { windowMs: FIFTEEN_MINUTES, limit: 30 },
+      },
     },
   };
 }

@@ -12,10 +12,12 @@ import { cardImportRouter } from './routes/cardImport.js';
 import { cardsRouter } from './routes/cards.js';
 import { documentsRouter, type DocumentServices } from './routes/documents.js';
 import { childrenRouter } from './routes/children.js';
+import { classroomsRouter, type ClassroomServices } from './routes/classrooms.js';
 import { examsRouter } from './routes/exams.js';
 import { healthRouter, type HealthDeps } from './routes/health.js';
 import { overviewRouter } from './routes/overview.js';
 import { studyRouter } from './routes/study.js';
+import { createLearnerAccess } from './users/access.js';
 
 export interface StudyServices {
   exams: ExamRepository;
@@ -31,6 +33,7 @@ export interface Services {
   auth: AuthServices;
   study: StudyServices;
   documents: DocumentServices;
+  classrooms: ClassroomServices;
 }
 
 /**
@@ -41,7 +44,9 @@ export function createApp(services: Services): Express {
   const app = express();
   const authenticate = requireAuth(services.auth);
   const { exams, cards, progress, today } = services.study;
-  const access = createExamAccess({ exams, users: services.auth.users });
+  // Who may act for a learner: one instance, shared by exams and classrooms.
+  const learners = createLearnerAccess(services.auth.users);
+  const access = createExamAccess({ exams, learners });
 
   app.use(helmet());
   app.use(cookieParser());
@@ -71,6 +76,18 @@ export function createApp(services: Services): Express {
     '/api/overview',
     authenticate,
     overviewRouter({ users: services.auth.users, exams, progress, today }),
+  );
+  app.use(
+    '/api/classrooms',
+    authenticate,
+    classroomsRouter({
+      ...services.classrooms,
+      learners,
+      exams: access,
+      cards,
+      study: { exams, progress },
+      today,
+    }),
   );
 
   app.use('/api', notFound);

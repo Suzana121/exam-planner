@@ -391,6 +391,26 @@ mark {
   gap: 0 1rem;
 }
 
+/* "סוג החשבון": a `.field` select above the account links, in the sidebar and the phone menu. */
+.account-type {
+  flex-basis: 100%;
+  margin-block-end: 0.375rem;
+}
+
+.account-type label {
+  font-size: 0.8125rem;
+}
+
+.sidebar .account-type label {
+  color: var(--sidebar-heading);
+}
+
+.sidebar .account-type select {
+  border-color: var(--sidebar-line);
+  background: var(--ink);
+  color: #fff;
+}
+
 .sidebar .account-actions .link {
   font-weight: 400;
 }
@@ -776,6 +796,7 @@ mark {
 }
 
 .field input,
+.field select,
 .field textarea {
   width: 100%;
   min-height: 3rem;
@@ -790,11 +811,13 @@ mark {
 }
 
 .field input:hover,
+.field select:hover:not(:disabled),
 .field textarea:hover {
   border-color: var(--ink-soft);
 }
 
 .field input:focus-visible,
+.field select:focus-visible,
 .field textarea:focus-visible {
   border-color: var(--blue);
   outline: 3px solid var(--blue);
@@ -807,6 +830,10 @@ mark {
 
 .field input[type='date'] {
   max-width: 16rem;
+}
+
+.field select:disabled {
+  opacity: 0.7;
 }
 
 .field textarea {
@@ -872,7 +899,9 @@ mark {
   flex-basis: 100%;
 }
 
-/* Choosing minutes per day: big round buttons, easy for small fingers. */
+/* One choice from a few: a fieldset of native radios, each hidden over the face that shows it.
+   The base is shared; `.choices` holds the minutes per day as big round buttons, easy for
+   small fingers, and `.type-tiles` the account types at sign-up. */
 .choice-group {
   display: grid;
   gap: 0.5rem;
@@ -905,39 +934,44 @@ mark {
   cursor: pointer;
 }
 
-.choice span {
-  display: grid;
-  place-items: center;
-  width: 3.25rem;
-  height: 3.25rem;
+.choice > span {
   border: 1px solid var(--field-edge);
-  border-radius: 50%;
   background: var(--surface);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
   transition:
     transform 120ms ease-out,
     background-color 120ms ease-out,
+    border-color 120ms ease-out,
+    box-shadow 120ms ease-out,
     color 120ms ease-out;
 }
 
-.choice input:hover + span {
-  border-color: var(--ink);
-}
-
-.choice input:active + span {
-  transform: scale(0.94);
-}
-
+.choice input:hover + span,
 .choice input:checked + span {
   border-color: var(--ink);
-  background: var(--ink);
-  color: #fff;
 }
 
 .choice input:focus-visible + span {
   outline: 3px solid var(--blue);
   outline-offset: 2px;
+}
+
+.choices .choice > span {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 50%;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.choices .choice input:active + span {
+  transform: scale(0.94);
+}
+
+.choices .choice input:checked + span {
+  background: var(--ink);
+  color: #fff;
 }
 
 /* ---- Screens outside the shell: the landing page, sign-in, who is studying ---- */
@@ -1045,6 +1079,85 @@ mark {
   .auth-panel {
     padding: 2rem;
   }
+}
+
+/* Sign-up asks "who are you?" in tiles, so its panel is wider than sign-in's. */
+.register-panel {
+  width: min(100%, 44rem);
+}
+
+/* The account-type tiles (on `.choice-group`/`.choice`), as the mode tiles of the approved
+   design: white, ink border and a hard 4px shadow on the chosen one, an icon on a blue-tint
+   square. */
+.type-tiles {
+  min-width: 0;
+}
+
+.type-tiles legend {
+  font-size: 1.3125rem;
+  font-weight: 700;
+}
+
+.type-tiles-grid {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media (min-width: 40rem) {
+  .type-tiles-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.type-tile {
+  touch-action: manipulation;
+}
+
+.type-tile > span {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+  height: 100%;
+  min-height: 5.5rem;
+  padding: 1rem;
+  border-radius: var(--radius-panel);
+}
+
+.type-tile input:checked + span {
+  box-shadow: 4px 4px 0 var(--ink);
+  transform: translate(-2px, -2px);
+}
+
+/* Red only until a type is chosen; the message itself stays until the next submit. */
+.type-tiles[data-invalid]:not(:has(input:checked)) .type-tile > span {
+  border-color: var(--error);
+}
+
+.type-tile-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-button);
+  background: var(--blue-tint);
+  color: var(--blue-on-tint);
+}
+
+.type-tile-text {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.type-tile-title {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.type-tile-description {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.45;
 }
 
 .auth-panel .form > .button {
@@ -1817,7 +1930,8 @@ mark {
 
 .row-actions {
   display: flex;
-  gap: 1.25rem;
+  flex-wrap: wrap;
+  column-gap: 1.25rem;
 }
 
 .row-actions .link {
@@ -2412,14 +2526,14 @@ mark {
   }
 }
 
-.child-list {
-  gap: 0;
+/* Rows divided by lines, text at the start and actions at the end: the children, a
+   classroom's students. */
+.row-list {
   margin: 0;
-  padding-block: 0.5rem;
   list-style: none;
 }
 
-.child-row {
+.row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2429,8 +2543,13 @@ mark {
   border-bottom: 1px solid var(--line);
 }
 
-.child-row:last-child {
+.row:last-child {
   border-bottom: 0;
+}
+
+.child-list {
+  gap: 0;
+  padding-block: 0.5rem;
 }
 
 .child-name {
@@ -2879,12 +2998,265 @@ h3.doc-content {
   }
 }
 
+/* ---- Classrooms (stage 7c) ---- */
+
+/* A section title with its action at the far end ("כיתה חדשה", "כל הכיתות"). */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+/* The classrooms page: the list in the main column, the join form beside it from 64rem. On
+   phones the form comes first, or last with data-join='last' (a teacher's own view). */
+.class-list-layout {
+  display: grid;
+  gap: 1.75rem;
+  align-items: start;
+}
+
+.class-list-layout[data-join='last'] > .join-panel {
+  order: 1;
+}
+
+@media (min-width: 64rem) {
+  .class-list-layout {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+  }
+
+  .class-list-layout > * {
+    grid-column: 1;
+  }
+
+  .class-list-layout > .join-panel {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    position: sticky;
+    top: 2.5rem;
+  }
+}
+
+.join-form .code-input {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The placeholder is an example, not a code: no shouting, no spacing. */
+.join-form .code-input::placeholder {
+  letter-spacing: 0.06em;
+}
+
+.class-card-head {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.class-card-school,
+.class-school {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.class-school {
+  font-size: 1rem;
+  font-weight: 500;
+  /* Close to the title it belongs to. */
+  margin-block-end: -0.375rem;
+}
+
+.chip[data-tone='quiet'] {
+  background: var(--track);
+  color: var(--ink-soft);
+}
+
+/* One classroom's page (the teacher's view): the code panel beside the students. */
+.class-detail-layout {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 64rem) {
+  .class-detail-layout {
+    grid-template-columns: 22rem minmax(0, 1fr);
+  }
+}
+
+/* The one bold thing on the teacher's page: the code, as if written on a slip to hand out. */
+.join-code {
+  justify-self: stretch;
+  margin: 0;
+  padding: 1.125rem 1rem;
+  border: 2px dashed var(--ink);
+  border-radius: var(--radius-sheet);
+  background: var(--page);
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 2rem + 2vw, 3.25rem);
+  line-height: 1.1;
+  letter-spacing: 0.14em;
+  /* The spacing trails the last letter; this keeps the code centred. */
+  text-indent: 0.14em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+  transition:
+    color 160ms ease-out,
+    border-color 160ms ease-out;
+}
+
+.join-code[data-closed] {
+  border-color: var(--field-edge);
+  color: var(--muted);
+}
+
+.copy-button {
+  display: inline-grid;
+}
+
+.copy-label,
+.copy-done {
+  grid-area: 1 / 1;
+  /* Hidden labels leave the button's name too (visibility), and the swap answers the press. */
+  transition:
+    opacity 150ms ease-out,
+    scale 150ms ease-out,
+    visibility 150ms;
+}
+
+/* Whichever label is not showing. */
+.copy-done,
+.copy-button[data-copied] .copy-label {
+  visibility: hidden;
+  opacity: 0;
+  scale: 0.9;
+}
+
+.copy-done {
+  color: var(--ok-on-tint);
+}
+
+.copy-button[data-copied] .copy-done {
+  visibility: visible;
+  opacity: 1;
+  scale: 1;
+}
+
+.copy-button[data-copied] {
+  border-color: var(--ok);
+  background: var(--ok-tint);
+}
+
+.copy-fallback {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* An on/off switch: a native checkbox (role="switch") over the track that shows it. */
+.switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  justify-self: start;
+  min-height: 2.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.switch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.switch input:disabled {
+  cursor: progress;
+}
+
+.switch-track {
+  position: relative;
+  flex: none;
+  width: 2.75rem;
+  height: 1.625rem;
+  border-radius: 999px;
+  background: var(--field-edge);
+  transition: background-color 160ms ease-out;
+}
+
+.switch-track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: calc(1.625rem - 6px);
+  height: calc(1.625rem - 6px);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(22 33 62 / 0.3);
+  transition: inset-inline-start 160ms ease-out;
+}
+
+.switch input:checked + .switch-track {
+  background: var(--ok);
+}
+
+.switch input:checked + .switch-track::after {
+  inset-inline-start: calc(100% - 1.625rem + 3px);
+}
+
+.switch input:focus-visible + .switch-track {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.switch input:disabled + .switch-track {
+  opacity: 0.6;
+}
+
+.code-panel .field-hint {
+  margin-block-start: -0.75rem;
+}
+
+.student-list {
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.student-row {
+  gap: 0.25rem 1rem;
+}
+
+.student-text {
+  display: grid;
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.student-name {
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+.student-joined {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 /* ---- Motion only answers an action; with reduced motion, nothing moves ---- */
 
 @media (prefers-reduced-motion: reduce) {
   .button,
   .profile-tag,
-  .choice span,
+  .choice > span,
   .dialog[open],
   .account-menu:popover-open,
   .sidebar-link,
@@ -2893,7 +3265,12 @@ h3.doc-content {
   .grade,
   .practice-fill,
   .draft-card,
-  .doc-mark .link-quiet {
+  .doc-mark .link-quiet,
+  .join-code,
+  .copy-label,
+  .copy-done,
+  .switch-track,
+  .switch-track::after {
     transition: none;
   }
 
@@ -2919,4 +3296,278 @@ h3.doc-content {
   .tear-torn {
     display: none;
   }
+}
+
+/* ---- Shared material (stage 7d) ---- */
+
+/* A title or date the teacher sets: read here, not typed. */
+.read-only-label {
+  font-weight: 600;
+}
+
+.read-only-value {
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--radius-button);
+  background: var(--page);
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.locked-hint {
+  margin-block-start: -0.5rem;
+}
+
+.source-chip {
+  justify-self: start;
+  padding: 0.125rem 0.625rem;
+  font-size: 0.8125rem;
+}
+
+.family-exam .source-chip {
+  grid-column: 1 / -1;
+}
+
+/* A classroom's material: one row per share, the share form under them. */
+.materials-panel {
+  gap: 1rem;
+}
+
+.material-list {
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.material-row {
+  gap: 0.5rem 1.25rem;
+}
+
+.material-text {
+  display: grid;
+  flex: 1 1 18rem;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.material-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.material-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 2.75rem;
+  margin-block: -0.5rem;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.material-link:hover {
+  text-decoration: underline;
+}
+
+.material-meta {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.material-deleted {
+  color: var(--ink-soft);
+  text-wrap: pretty;
+  font-size: 0.9375rem;
+  margin-block-start: 0.25rem;
+}
+
+.material-row > .material-edit {
+  flex-basis: 100%;
+}
+
+.material-edit {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.material-edit > .actions,
+.material-edit > .form-error,
+.material-edit > .material-edit-hint {
+  grid-column: 1 / -1;
+}
+
+.share-material {
+  display: grid;
+  gap: 0.875rem;
+  padding-block-start: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.share-form {
+  max-width: 40rem;
+}
+
+.share-fields {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (min-width: 40rem) {
+  .material-edit {
+    grid-template-columns: minmax(0, 1fr) 12rem;
+    align-items: start;
+  }
+}
+
+/* A shared material's progress (stage 7e): the students' table, and the cards the class finds
+   hard beside it from 64rem. */
+.material-progress-layout {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 90rem) {
+  .material-progress-layout {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
+}
+
+/* The table stacks by the panel's own width, so the sidebar and side column are counted. */
+.students-panel {
+  container-type: inline-size;
+}
+
+.student-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.student-table th,
+.student-table td {
+  padding: 0.75rem 0.5rem;
+  text-align: start;
+  vertical-align: middle;
+}
+
+.student-table thead th {
+  padding-block-start: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.student-table tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+.student-name {
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+.student-readiness {
+  min-inline-size: 8rem;
+}
+
+.student-table .number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.student-table tr[data-deleted] .student-name,
+.student-deleted {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* In a narrow panel each row stacks: the name, then each value with its column's name. */
+@container (max-width: 34rem) {
+  .student-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .student-table tbody tr {
+    display: grid;
+    gap: 0.375rem;
+    padding-block: 0.875rem;
+  }
+
+  .student-table th,
+  .student-table td {
+    padding: 0;
+  }
+
+  /* Flex, not display: contents, which takes a cell out of the accessibility tree. */
+  .student-table td[data-label] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .student-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+  }
+
+  .student-readiness .readiness {
+    flex: 0 1 12rem;
+  }
+}
+
+/* What the class finds hard: each card as front over back, its count in the error colour that
+   design.md keeps for "how many got it wrong". */
+.hard-card-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.hard-card {
+  display: grid;
+  gap: 0.25rem;
+  padding-block: 0.875rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.hard-card:last-child {
+  border-bottom: 0;
+  padding-block-end: 0;
+}
+
+.hard-card-front {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hard-card-back {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.hard-card-count {
+  justify-self: start;
+  margin-block-start: 0.25rem;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: var(--error-tint);
+  color: var(--error);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }

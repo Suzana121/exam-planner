@@ -264,7 +264,7 @@ describe('detectCards', () => {
     );
 
     expect(result.suggestions.map((s) => s.front)).toEqual(['תא', 'אנזים']);
-    expect(result.alreadyInExam).toBe(1);
+    expect(result.alreadyInDeck).toBe(1);
   });
 
   it('shortens a definition that does not fit on a card', () => {

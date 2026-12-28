@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp, type Services } from '../app.js';
 import { addDays } from '../calendar/day.js';
 import { lastDays } from '../study/activity.js';
+import { countCalls } from '../test/countCalls.js';
 import { signUpGuardian } from '../test/family.js';
 import { createTestServices, TEST_TODAY } from '../test/services.js';
 
@@ -101,7 +102,8 @@ describe('GET /api/overview', () => {
   it('reads the same number of times for one exam or many (no query per exam)', async () => {
     const family = await signUpGuardian(app);
     const noa = await family.addChild('נועה');
-    const calls = countCalls(services);
+    const { study, auth } = services;
+    const calls = countCalls([study.exams, study.cards, study.progress, auth.users]);
     await examFor(family.agent, noa.id, 'א', 1);
 
     calls.reset();
@@ -140,18 +142,3 @@ describe('GET /api/exams with progress', () => {
     expect(viaGuardian.body).toEqual(own.body);
   });
 });
-
-/** Counts the calls to every repository method, i.e. the queries a request makes. */
-function countCalls({ study, auth }: Services) {
-  let count = 0;
-  for (const repository of [study.exams, study.cards, study.progress, auth.users]) {
-    const methods = repository as unknown as Record<string, (...args: unknown[]) => unknown>;
-    for (const [name, method] of Object.entries(methods)) {
-      methods[name] = (...args) => {
-        count += 1;
-        return method(...args);
-      };
-    }
-  }
-  return { reset: () => (count = 0), total: () => count };
-}

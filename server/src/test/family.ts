@@ -1,18 +1,19 @@
 import request from 'supertest';
 import type { createApp } from '../app.js';
+import type { AccountType } from '../users/repository.js';
 
 type App = ReturnType<typeof createApp>;
 
 let counter = 0;
 
-/** Registers a new guardian and returns a signed-in agent for them. */
-export async function signUpGuardian(app: App) {
+/** Registers a new guardian (or another adult) and returns a signed-in agent for them. */
+export async function signUpGuardian(app: App, accountType: AccountType = 'PARENT') {
   const email = `guardian-${++counter}@example.com`;
   const password = 'correct-horse';
   const agent = request.agent(app);
   const res = await agent
     .post('/api/auth/register')
-    .send({ email, password, displayName: 'דנה' })
+    .send({ email, password, displayName: 'דנה', accountType })
     .expect(201);
 
   return {

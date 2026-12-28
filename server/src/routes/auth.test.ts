@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { createTestServices } from '../test/services.js';
 
-const adult = { email: 'dana@example.com', password: 'correct-horse', displayName: 'דנה' };
+const adult = {
+  email: 'dana@example.com',
+  password: 'correct-horse',
+  displayName: 'דנה',
+  accountType: 'STUDENT',
+};
 
 let app: ReturnType<typeof createApp>;
 
@@ -23,7 +28,12 @@ describe('POST /api/auth/register', () => {
     const res = await request(app).post('/api/auth/register').send(adult);
 
     expect(res.status).toBe(201);
-    expect(res.body.user).toEqual({ id: expect.any(String), displayName: 'דנה', isChild: false });
+    expect(res.body.user).toEqual({
+      id: expect.any(String),
+      displayName: 'דנה',
+      isChild: false,
+      accountType: 'STUDENT',
+    });
     expect(res.body.profiles).toEqual([res.body.user]);
     expect(JSON.stringify(res.body)).not.toMatch(/hash/i);
 
@@ -31,6 +41,28 @@ describe('POST /api/auth/register', () => {
     expect(cookie).toMatch(/^session=/);
     expect(cookie).toMatch(/HttpOnly/);
     expect(cookie).toMatch(/SameSite=Lax/);
+  });
+
+  it.each(['STUDENT', 'PUPIL', 'PARENT', 'TEACHER'])('keeps the chosen type %s', async (type) => {
+    const agent = request.agent(app);
+    await agent
+      .post('/api/auth/register')
+      .send({ ...adult, accountType: type })
+      .expect(201);
+
+    const me = await agent.get('/api/auth/me');
+
+    expect(me.body.user.accountType).toBe(type);
+    expect(me.body.profiles[0].accountType).toBe(type);
+  });
+
+  it('creates nothing without a type, so the email stays free', async () => {
+    await request(app)
+      .post('/api/auth/register')
+      .send({ ...adult, accountType: undefined })
+      .expect(400);
+
+    await request(app).post('/api/auth/register').send(adult).expect(201);
   });
 
   it('normalizes the email, so sign-in is case-insensitive', async () => {
@@ -56,7 +88,10 @@ describe('POST /api/auth/register', () => {
     [{ ...adult, password: 'א'.repeat(40) }, /ארוכה מדי/],
     [{ ...adult, email: 'not-an-email' }, /המייל לא תקינה/],
     [{ ...adult, displayName: '   ' }, /חסר שם/],
-    [{}, /חסר מייל/],
+    [{ ...adult, accountType: undefined }, /בחרו סוג חשבון/],
+    [{ ...adult, accountType: 'ADMIN' }, /בחרו סוג חשבון/],
+    [{ ...adult, accountType: 'student' }, /בחרו סוג חשבון/],
+    [{}, /בחרו סוג חשבון/],
   ])('rejects invalid input with a Hebrew hint (%#)', async (body, message) => {
     const res = await request(app).post('/api/auth/register').send(body);
 
@@ -132,6 +167,59 @@ describe('GET /api/auth/me and POST /api/auth/logout', () => {
   });
 });
 
+describe('PATCH /api/auth/me', () => {
+  it('changes an adult’s type and returns the session', async () => {
+    const agent = await signedUpAgent();
+
+    const res = await agent.patch('/api/auth/me').send({ accountType: 'TEACHER' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.user.accountType).toBe('TEACHER');
+    expect(res.body.profiles[0].accountType).toBe('TEACHER');
+    expect((await agent.get('/api/auth/me')).body.user.accountType).toBe('TEACHER');
+  });
+
+  it('keeps managing child profiles whatever the type', async () => {
+    const agent = await signedUpAgent();
+    await agent.patch('/api/auth/me').send({ accountType: 'TEACHER' }).expect(200);
+
+    await agent.post('/api/children').send({ displayName: 'נועה', pin: '1234' }).expect(201);
+  });
+
+  it.each([{ accountType: 'ADMIN' }, {}])('rejects a bad type (%j)', async (body) => {
+    const agent = await signedUpAgent();
+
+    const res = await agent.patch('/api/auth/me').send(body);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/בחרו סוג חשבון/);
+  });
+
+  it('refuses a child profile, which stays a pupil', async () => {
+    const agent = await signedUpAgent();
+    const { body } = await agent
+      .post('/api/children')
+      .send({ displayName: 'נועה', pin: '1234' })
+      .expect(201);
+    expect(body.child.accountType).toBe('PUPIL');
+    await agent
+      .post('/api/auth/switch')
+      .send({ userId: body.child.id, secret: '1234' })
+      .expect(200);
+
+    for (const accountType of ['STUDENT', 'PUPIL']) {
+      const res = await agent.patch('/api/auth/me').send({ accountType });
+      expect(res.status).toBe(403);
+      expect(res.body.error).toMatch(/פרופיל של ילד/);
+    }
+    expect((await agent.get('/api/auth/me')).body.user.accountType).toBe('PUPIL');
+  });
+
+  it('needs a session', async () => {
+    await request(app).patch('/api/auth/me').send({ accountType: 'STUDENT' }).expect(401);
+  });
+});
+
 describe('POST /api/auth/switch', () => {
   async function familyWithChild() {
     const agent = await signedUpAgent();
@@ -149,7 +237,7 @@ describe('POST /api/auth/switch', () => {
     const res = await agent.post('/api/auth/switch').send({ userId: childId, secret: '1234' });
 
     expect(res.status).toBe(200);
-    expect(res.body.user).toMatchObject({ id: childId, isChild: true });
+    expect(res.body.user).toMatchObject({ id: childId, isChild: true, accountType: 'PUPIL' });
     expect(res.body.profiles.map((p: { id: string }) => p.id)).toEqual([guardianId, childId]);
     const me = await agent.get('/api/auth/me');
     expect(me.body.user.id).toBe(childId);

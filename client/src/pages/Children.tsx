@@ -30,7 +30,7 @@ export function Children() {
 
       <div className="children-layout">
         {children.length > 0 ? (
-          <ul className="panel child-list" aria-labelledby="children-title">
+          <ul className="panel row-list child-list" aria-labelledby="children-title">
             {children.map((child) => (
               <ChildRow key={child.id} child={child} />
             ))}
@@ -70,7 +70,7 @@ function ChildRow({ child }: { child: Profile }) {
   const [confirming, setConfirming] = useState(false);
 
   return (
-    <li className="child-row">
+    <li className="row">
       <span className="child-name">{child.displayName}</span>
       {confirming ? (
         <ConfirmAction

@@ -1,7 +1,6 @@
 import express, { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
-import { authOf } from '../auth/session.js';
-import { EXAM_NOT_FOUND } from '../exams/access.js';
+import { deckExamOf, EXAM_NOT_FOUND, requireDeckAccess } from '../exams/access.js';
 import {
   MAX_IMPORT_ROWS,
   planImport,
@@ -78,24 +77,21 @@ export function cardImportRouter({ cards, access }: CardsDeps): Router {
     '/',
     validate({ params: schemas.examParams, query }),
     // Access first, so nobody makes the server read a 1 MB upload for an exam they cannot open.
-    async (req, res, next) => {
-      await access.exam(authOf(res).user, req.params.examId);
-      next();
-    },
+    requireDeckAccess(access),
     parseBody,
     async (req, res) => {
-      const { examId } = req.params;
+      const { deckId } = deckExamOf(res);
       const rows = rowsOf(req);
       const plan = (existing: CardText[]) =>
-        planImport(rows, existing, schemas.MAX_CARDS_PER_EXAM - existing.length);
+        planImport(rows, existing, schemas.MAX_CARDS_PER_DECK - existing.length);
 
       if (req.query.dryRun === 'true') {
-        res.json(plan(await cards.listByExam(examId)));
+        res.json(plan(await cards.listByDeck(deckId)));
         return;
       }
 
       let preview: ImportPreview | undefined;
-      const added = await cards.addMany(examId, (existing) => {
+      const added = await cards.addMany(deckId, (existing) => {
         preview = plan(existing);
         return preview.cards;
       });

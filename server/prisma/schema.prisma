@@ -3,6 +3,7 @@ generator client {
   output              = "../src/generated/prisma"
   moduleFormat        = "esm"
   importFileExtension = "js"
+  previewFeatures     = ["relationJoins"]
 }
 
 datasource db {
@@ -16,60 +17,108 @@ enum Grade {
   EASY
 }
 
+/// What an account says about its person. It shapes what the app shows (navigation, home,
+/// wording) and nothing else: permissions come from `parentId`. A child profile is always PUPIL.
+enum AccountType {
+  STUDENT
+  PUPIL
+  PARENT
+  TEACHER
+}
+
 /// A learner. A user with a parentId is a child profile managed by that guardian:
 /// it has no email and signs in with a short PIN (stored hashed in passwordHash).
 model User {
-  id           String   @id @default(cuid())
-  email        String?  @unique
+  id           String       @id @default(cuid())
+  email        String?      @unique
   passwordHash String
   displayName  String
+  /// Chosen at sign-up; no default, so every create says which type it makes.
+  accountType  AccountType
   parentId     String?
-  parent       User?    @relation("Guardianship", fields: [parentId], references: [id], onDelete: Cascade)
-  children     User[]   @relation("Guardianship")
+  parent       User?        @relation("Guardianship", fields: [parentId], references: [id], onDelete: Cascade)
+  children     User[]       @relation("Guardianship")
   exams        Exam[]
-  createdAt    DateTime @default(now())
+  decks        Deck[]
+  teaching     Classroom[]  @relation("Teaching")
+  enrollments  Enrollment[]
+  createdAt    DateTime     @default(now())
 
   @@index([parentId])
 }
 
-/// An exam belongs to the learner who studies for it, even when a guardian created it.
-model Exam {
-  id           String      @id @default(cuid())
-  ownerId      String
-  owner        User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  title        String
-  /// Calendar day of the exam, stored at midnight UTC.
-  examDate     DateTime    @db.Date
-  dailyMinutes Int         @default(15)
-  cards        Card[]
-  cardStates   CardState[]
-  reviews      Review[]
-  createdAt    DateTime    @default(now())
+/// The material: a set of cards. Its owner is whoever wrote it; in stage 7a every deck is
+/// personal and has exactly one exam, created and deleted with it.
+model Deck {
+  id          String       @id @default(cuid())
+  ownerId     String
+  owner       User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title       String
+  subject     String?
+  cards       Card[]
+  exams       Exam[]
+  /// Shared with classrooms (stage 7d). A shared deck is not deleted with its last exam.
+  assignments Assignment[]
+  createdAt   DateTime     @default(now())
 
   @@index([ownerId])
 }
 
-model Card {
-  id        String     @id @default(cuid())
-  examId    String
-  exam      Exam       @relation(fields: [examId], references: [id], onDelete: Cascade)
-  front     String
-  back      String
-  state     CardState?
-  reviews   Review[]
-  createdAt DateTime   @default(now())
+/// One learner's plan over a deck. An exam belongs to the learner who studies for it, even
+/// when a guardian created it. Its deck is deleted with it when no other exam uses it
+/// (`exams.delete`), so the relation restricts instead of cascading.
+model Exam {
+  id           String      @id @default(cuid())
+  ownerId      String
+  owner        User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  deckId       String
+  deck         Deck        @relation(fields: [deckId], references: [id], onDelete: Restrict)
+  /// What the API shows. A personal deck's title is kept the same.
+  title        String
+  /// Calendar day of the exam, stored at midnight UTC.
+  examDate     DateTime    @db.Date
+  dailyMinutes Int         @default(15)
+  /// Set while the exam comes from a classroom's assignment (stage 7d): its title and date are
+  /// the teacher's. Null for personal material, and once detached (the share stopped, the
+  /// classroom was deleted or the learner left): the exam and its progress stay.
+  assignmentId String?
+  assignment   Assignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  cardStates   CardState[]
+  reviews      Review[]
+  createdAt    DateTime    @default(now())
 
-  @@index([examId])
+  // One exam per learner per deck: sharing, joining and restoring attach the learner's exam on
+  // the deck if there is one (keeping its progress) and createMany's skipDuplicates adds the
+  // rest, so a deck shared in two classrooms is still one exam. Its leading deckId also covers
+  // the foreign key.
+  @@unique([deckId, ownerId])
+  @@index([ownerId])
+  // The foreign key (SetNull when an assignment goes) and the updates of an assignment's exams.
+  @@index([assignmentId])
 }
 
-/// Spaced-repetition state of a card for the exam's learner. No row yet = a new card.
+model Card {
+  id        String      @id @default(cuid())
+  deckId    String
+  deck      Deck        @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  front     String
+  back      String
+  states    CardState[]
+  reviews   Review[]
+  createdAt DateTime    @default(now())
+
+  // listByDeck's order (createdAt, then id); its leading deckId also covers the foreign key.
+  @@index([deckId, createdAt, id])
+}
+
+/// Spaced-repetition state of a card for one exam's learner. No row yet = a new card.
 /// Written only by the scheduler's gradeCard (see server/src/scheduler/).
 model CardState {
-  cardId         String   @id
-  card           Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
-  /// Same as card.examId, so one exam's states load with one indexed query.
+  /// First in the key, so one exam's states load with one indexed query.
   examId         String
   exam           Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  cardId         String
+  card           Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
   ease           Float    @default(2.5)
   intervalDays   Int      @default(0)
   dueDate        DateTime @db.Date
@@ -79,7 +128,8 @@ model CardState {
   lastGrade      Grade
   lastReviewedOn DateTime @db.Date
 
-  @@index([examId])
+  @@id([examId, cardId])
+  @@index([cardId])
 }
 
 /// Append-only log of every answer, used for charts and streaks.
@@ -96,4 +146,59 @@ model Review {
   reviewedAt DateTime @default(now())
 
   @@index([examId, reviewedOn])
+  @@index([cardId])
+}
+
+/// A class a teacher runs (stage 7c): "subject · group" at a school. Any adult may make one; the
+/// teacher is `teacherId`, whatever their account type. Learners join with `joinCode`.
+model Classroom {
+  id          String       @id @default(uuid())
+  teacherId   String
+  teacher     User         @relation("Teaching", fields: [teacherId], references: [id], onDelete: Cascade)
+  schoolName  String
+  subject     String
+  group       String?
+  /// 6 characters from JOIN_ALPHABET (server/src/classrooms/joinCode.ts). Renewing it replaces it.
+  joinCode    String       @unique
+  joinOpen    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  enrollments Enrollment[]
+  assignments Assignment[]
+
+  // listTeaching: a teacher's classrooms, newest first. Also covers the foreign key.
+  @@index([teacherId, createdAt])
+}
+
+/// A learner in a classroom. The learner is whoever studies (a child profile, not its guardian).
+model Enrollment {
+  classroomId String
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  learnerId   String
+  learner     User      @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  joinedAt    DateTime  @default(now())
+
+  @@id([classroomId, learnerId])
+  @@index([learnerId])
+}
+
+/// A teacher's deck shared with a classroom (stage 7d). Each enrolled learner gets an `Exam` of
+/// their own on the deck, with `assignmentId`, so the scheduler plans each of them on their own.
+model Assignment {
+  id           String    @id @default(cuid())
+  classroomId  String
+  classroom    Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  deckId       String
+  deck         Deck      @relation(fields: [deckId], references: [id], onDelete: Restrict)
+  /// Copied from the source exam's title when shared; the teacher can rename it.
+  title        String
+  /// Calendar day of the exam, stored at midnight UTC. Copied to every learner's exam.
+  examDate     DateTime  @db.Date
+  /// The starting value for each learner's exam; changing it leaves their own choices alone.
+  dailyMinutes Int
+  exams        Exam[]
+  createdAt    DateTime  @default(now())
+
+  // A deck is shared once per classroom. Its leading classroomId also covers the foreign key.
+  @@unique([classroomId, deckId])
+  @@index([deckId])
 }

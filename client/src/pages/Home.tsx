@@ -1,14 +1,20 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 import type { Profile } from '../api/auth';
+import { listClassrooms } from '../api/classrooms';
 import { listExams, type ExamListItem, type LearnerSummary } from '../api/exams';
 import { getFamilyOverview, type ChildOverview } from '../api/overview';
 import { getStudySession, type StudySession } from '../api/study';
 import { useSession } from '../auth/AuthContext';
+import { ClassroomsStatus, NoClassroomsYet, TeachingCards } from '../classrooms/ClassroomCards';
+import { HOME_CLASSROOMS } from '../classrooms/classrooms';
+import { SourceChip } from '../classrooms/SourceChip';
 import { ActivityChart } from '../components/ActivityChart';
 import { CountdownSheet } from '../components/CountdownSheet';
 import { FormError } from '../components/FormError';
+import { LearnerTabs } from '../components/LearnerTabs';
 import { ReadinessMeter } from '../components/ReadinessMeter';
+import { useLearnerParam } from '../hooks/useLearnerParam';
 import { useLoad } from '../hooks/useLoad';
 import {
   aboutMinutesText,
@@ -24,6 +30,7 @@ import {
   tomorrowText,
 } from '../lib/format';
 import {
+  CLASSROOMS_PATH,
   examPath,
   examsListPath,
   importPath,
@@ -33,32 +40,42 @@ import {
 } from '../lib/paths';
 import { streakText, todayStatusText, weekDaysText } from '../progress/insights';
 import { useOwnExams, type ExamsLoad } from '../shell/AppShell';
-import { focusExamOf } from '../shell/nav';
+import { ownListTitle } from '../lib/accountTypes';
+import { focusExamOf, showsChildren, showsTeaching } from '../shell/nav';
 
 /**
  * The signed-in home: what to study today, then every exam. A guardian can switch to the list
  * of each child (`?learner=<id>`) and manage it from here.
  */
 export function Home() {
-  const { user, profiles } = useSession();
-  const [params] = useSearchParams();
-  const children = user.isChild ? [] : profiles.filter((profile) => profile.isChild);
-  // An unknown id (a removed child, an edited link) falls back to the guardian's own list.
-  const learner = children.find((child) => child.id === params.get('learner')) ?? user;
-  const tabs =
-    children.length > 0 ? (
-      <LearnerTabs self={user} learners={children} currentId={learner.id} />
-    ) : null;
+  const session = useSession();
+  const { user } = session;
+  const { learner, children, isSelf } = useLearnerParam();
+  const tabs = (
+    <LearnerTabs label="של מי המבחנים" pathFor={(learnerId) => examsListPath(learnerId, user.id)} />
+  );
 
-  return learner.id === user.id ? (
-    <OwnHome tabs={tabs} hasChildren={children.length > 0} />
+  return isSelf ? (
+    <OwnHome tabs={tabs} family={showsChildren(session)} hasChildren={children.length > 0} />
   ) : (
     <ChildHome learner={learner} tabs={tabs} />
   );
 }
 
-/** The profile's own home. Its exams come from the shell, which already loaded them. */
-function OwnHome({ tabs, hasChildren }: { tabs: ReactNode; hasChildren: boolean }) {
+/**
+ * The profile's own home. Its exams come from the shell, which already loaded them. `family`
+ * matches the nav's "הילדים" (`showsChildren`), so a parent without child profiles yet is
+ * invited to add one.
+ */
+function OwnHome({
+  tabs,
+  family,
+  hasChildren,
+}: {
+  tabs: ReactNode;
+  family: boolean;
+  hasChildren: boolean;
+}) {
   const { user } = useSession();
   const { load: exams, refresh } = useOwnExams();
   // The shell loads the list once per profile; coming home over an older list reloads it.
@@ -86,9 +103,11 @@ function OwnHome({ tabs, hasChildren }: { tabs: ReactNode; hasChildren: boolean 
         <ExamsStatus load={exams} />
       )}
 
+      {user.isChild ? null : <HomeClassrooms />}
+
       {exams.status === 'ready' && exams.data.exams.length > 0 ? (
         <section aria-labelledby="exams-title" className="home-section">
-          <h2 id="exams-title">המבחנים שלי</h2>
+          <h2 id="exams-title">{ownListTitle(user.accountType)}</h2>
           <ExamGrid
             exams={exams.data.exams}
             learner={exams.data.learner}
@@ -98,8 +117,40 @@ function OwnHome({ tabs, hasChildren }: { tabs: ReactNode; hasChildren: boolean 
         </section>
       ) : null}
 
-      {hasChildren ? <FamilyOverview selfId={user.id} /> : null}
+      {family ? hasChildren ? <FamilyOverview selfId={user.id} /> : <FamilyInvite /> : null}
     </div>
+  );
+}
+
+/**
+ * The classrooms of anyone who teaches (`showsTeaching`), above their material: the newest few
+ * and the way to all of them. Loads on its own, alongside the exams; for other adults it shows
+ * nothing, unless the list says they teach after all.
+ */
+function HomeClassrooms() {
+  const session = useSession();
+  const [load] = useLoad((signal) => listClassrooms(undefined, signal), session.user.id);
+  const teaching = load.status === 'ready' ? load.data.teaching : [];
+  if (!showsTeaching(session, teaching.length)) return null;
+
+  return (
+    <section className="home-section" aria-labelledby="classes-title">
+      <div className="section-head">
+        <h2 id="classes-title">הכיתות שלי</h2>
+        {teaching.length > 0 ? (
+          <Link to={CLASSROOMS_PATH} className="link">
+            כל הכיתות
+          </Link>
+        ) : null}
+      </div>
+      {load.status !== 'ready' ? (
+        <ClassroomsStatus load={load} />
+      ) : teaching.length > 0 ? (
+        <TeachingCards classrooms={teaching.slice(0, HOME_CLASSROOMS)} />
+      ) : (
+        <NoClassroomsYet />
+      )}
+    </section>
   );
 }
 
@@ -329,6 +380,7 @@ function ExamCard({ exam, canPractice }: { exam: ExamListItem; canPractice: bool
         </Link>
         <span className="exam-card-date">{monthDayOf(exam.examDate)}</span>
       </div>
+      {exam.from ? <SourceChip from={exam.from} /> : null}
       <p className="exam-card-meta">
         {exam.daysLeft === 0 ? <mark>{daysLeftText(0)}</mark> : daysLeftText(exam.daysLeft)}
         {', '}
@@ -350,32 +402,6 @@ function ExamCard({ exam, canPractice }: { exam: ExamListItem; canPractice: bool
         </div>
       ) : null}
     </li>
-  );
-}
-
-/** Whose exams are open: the guardian's own, or one child's. */
-function LearnerTabs({
-  self,
-  learners,
-  currentId,
-}: {
-  self: Profile;
-  learners: Profile[];
-  currentId: string;
-}) {
-  return (
-    <nav className="segmented" aria-label="של מי המבחנים">
-      {[self, ...learners].map((profile) => (
-        <Link
-          key={profile.id}
-          to={examsListPath(profile.id, self.id)}
-          className="segment"
-          aria-current={profile.id === currentId ? 'page' : undefined}
-        >
-          {profile.id === self.id ? 'שלי' : profile.displayName}
-        </Link>
-      ))}
-    </nav>
   );
 }
 
@@ -406,6 +432,23 @@ function FamilyOverview({ selfId }: { selfId: string }) {
   );
 }
 
+/** A parent with no child profiles yet: the family section, with the way to add one. */
+function FamilyInvite() {
+  return (
+    <section className="home-section" aria-labelledby="family-title">
+      <h2 id="family-title">הילדים היום</h2>
+      <div className="panel empty-state">
+        <p className="lede">
+          עוד אין כאן פרופילים לילדים. מוסיפים פרופיל לכל ילד, ואז רואים כאן כל יום מה תרגלו.
+        </p>
+        <Link to="/children" className="button">
+          הוספת פרופיל לילד
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 function ChildSummary({ child, selfId }: { child: ChildOverview; selfId: string }) {
   const upcoming = child.exams.filter((exam) => exam.daysLeft >= 0);
   return (
@@ -428,6 +471,7 @@ function ChildSummary({ child, selfId }: { child: ChildOverview; selfId: string 
               <Link to={progressPath(exam.id)} className="family-exam">
                 <span className="family-exam-title">{exam.title}</span>
                 <span className="family-exam-when">{daysLeftText(exam.daysLeft)}</span>
+                {exam.from ? <SourceChip from={exam.from} /> : null}
                 {exam.cardCount > 0 ? (
                   <ReadinessMeter value={exam.readiness} />
                 ) : (

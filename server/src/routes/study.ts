@@ -53,7 +53,7 @@ export function studyRouter({ cards, progress, access, today }: StudyDeps): Rout
 
   async function loadDeck(exam: Exam) {
     const [deck, states] = await Promise.all([
-      cards.listByExam(exam.id),
+      cards.listByDeck(exam.deckId),
       progress.listByExam(exam.id),
     ]);
     return { cards: deck, progress: states, exam };

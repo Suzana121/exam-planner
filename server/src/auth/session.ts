@@ -1,4 +1,5 @@
 import type { CookieOptions, RequestHandler, Response } from 'express';
+import type { Exam } from '../exams/repository.js';
 import { AppError } from '../http/errors.js';
 import { familyIdOf, isChild, type User, type UserRepository } from '../users/repository.js';
 import type { TokenService } from './tokens.js';
@@ -18,6 +19,8 @@ declare global {
   namespace Express {
     interface Locals {
       auth?: AuthContext;
+      /** The exam whose cards may be changed. Set by `requireDeckAccess`. */
+      deckExam?: Exam;
     }
   }
 }
@@ -74,10 +77,18 @@ export function authOf(res: Response): AuthContext {
   return res.locals.auth;
 }
 
-/** Child profiles study; only the guardian (or an adult learner) manages the family. */
-export const requireGuardian: RequestHandler = (_req, res, next) => {
-  if (isChild(authOf(res).user)) {
-    throw new AppError(403, 'רק ההורה יכול לנהל פרופילים. עברו לפרופיל ההורה ונסו שוב.');
-  }
-  next();
-};
+/** Lets only adults through (not a child profile), with `message` for a child. */
+export function requireAdult(message: string): RequestHandler {
+  return (_req, res, next) => {
+    if (isChild(authOf(res).user)) throw new AppError(403, message);
+    next();
+  };
+}
+
+/**
+ * Child profiles study; any adult account manages its family, whatever its `accountType`
+ * (a student or teacher may still add child profiles).
+ */
+export const requireGuardian = requireAdult(
+  'רק ההורה יכול לנהל פרופילים. עברו לפרופיל ההורה ונסו שוב.',
+);

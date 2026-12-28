@@ -32,12 +32,45 @@ describe.skipIf(!url)('Prisma user repository', () => {
     await prisma?.$disconnect();
   });
 
-  const adult = (name: string) => ({ email: email(name), passwordHash: 'hash', displayName: name });
+  const adult = (name: string) => ({
+    email: email(name),
+    passwordHash: 'hash',
+    displayName: name,
+    accountType: 'STUDENT' as const,
+  });
 
   it('returns null instead of throwing when the email is taken', async () => {
     expect(await users.createAdult(adult('dana'))).not.toBeNull();
 
     expect(await users.createAdult(adult('dana'))).toBeNull();
+  });
+
+  it('makes child profiles pupils and changes an adult’s type', async () => {
+    const parent = await users.createAdult(adult('types'));
+    if (!parent) throw new Error('setup failed');
+    const child = await users.createChild({
+      parentId: parent.id,
+      passwordHash: 'h',
+      displayName: 'ג',
+    });
+
+    expect(child.accountType).toBe('PUPIL');
+    expect((await users.setAccountType(parent.id, 'PARENT'))?.accountType).toBe('PARENT');
+    expect((await users.findById(parent.id))?.accountType).toBe('PARENT');
+    expect(await users.setAccountType('no-such-user', 'PARENT')).toBeNull();
+  });
+
+  it('keeps a child profile a pupil', async () => {
+    const parent = await users.createAdult(adult('pupil'));
+    if (!parent) throw new Error('setup failed');
+    const child = await users.createChild({
+      parentId: parent.id,
+      passwordHash: 'h',
+      displayName: 'ג',
+    });
+
+    expect(await users.setAccountType(child.id, 'TEACHER')).toBeNull();
+    expect((await users.findById(child.id))?.accountType).toBe('PUPIL');
   });
 
   it('lists children oldest first and deletes only the parent’s own', async () => {

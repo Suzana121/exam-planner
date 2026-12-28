@@ -20,11 +20,22 @@ export type RecordedReview =
       /** For a duplicate: the grade of the first request. */
       grade: Grade;
     }
-  /** The review id was already used for another card. */
+  /** The review id was already used for another card, or for this card in another exam. */
   | { status: 'conflict' };
 
 /** How many answers an exam got on one day. */
 export type ExamDayAnswers = DayAnswers & { examId: string };
+
+/** A card that many AGAIN answers went to, over several learners' exams. */
+export interface HardCard {
+  cardId: string;
+  front: string;
+  back: string;
+  /** AGAIN answers to the card in the period. */
+  again: number;
+  /** How many of the exams (one per learner) gave them. */
+  learners: number;
+}
 
 /** Study progress of an exam's cards. Every method is scoped by examId. */
 export interface ProgressRepository {
@@ -37,9 +48,19 @@ export interface ProgressRepository {
    */
   answersByDay(examIds: string[], from: CalendarDay): Promise<ExamDayAnswers[]>;
   /**
-   * In one transaction, with the card locked: unless `reviewId` was seen before, computes the
+   * The deck's cards with the most AGAIN answers in these exams from `from` (inclusive) on, in
+   * one query: most answers first, then most learners, then card id. At most `limit`.
+   */
+  hardCards(
+    deckId: string,
+    examIds: string[],
+    from: CalendarDay,
+    limit: number,
+  ): Promise<HardCard[]>;
+  /**
+   * In one transaction, with the exam locked: unless `reviewId` was seen before, computes the
    * card's next progress with `next` (given its current progress, or null for a new card),
-   * stores it, and appends the review. Returns null when the card is not in this exam.
+   * stores it, and appends the review. Returns null when the card is not in the exam's deck.
    */
   recordReview(
     input: ReviewInput,

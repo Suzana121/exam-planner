@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { login } from '../api/auth';
 import { useAuth } from '../auth/AuthContext';
+import { returnState, useReturnPath } from '../auth/returnPath';
 import { Field } from '../components/Field';
 import { FormError } from '../components/FormError';
 import { Masthead } from '../components/Masthead';
@@ -10,6 +11,8 @@ const KEEP = ['email'];
 
 export function Login() {
   const { setSession } = useAuth();
+  // Passed on, so switching between sign-in and sign-up keeps where to go next.
+  const returnTo = returnState(useReturnPath());
 
   // On success GuestOnly moves the now signed-in visitor on.
   const [state, submit, pending] = useFormAction(async (form) => {
@@ -48,7 +51,10 @@ export function Login() {
         </form>
 
         <p className="form-switch">
-          אין לך חשבון? <Link to="/register">הרשמה</Link>
+          אין לך חשבון? {/* Keeps where to go afterwards (a classroom link, for one). */}
+          <Link to="/register" state={returnTo}>
+            הרשמה
+          </Link>
         </p>
       </section>
     </main>

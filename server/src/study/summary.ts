@@ -53,12 +53,25 @@ export async function summarizeExams(
 
   return {
     exam: (examId: string): ExamSummary => byExam.get(examId)!,
+    /** The last day any card of the exam was answered, or null before the first answer. */
+    lastPracticedOn: (examId: string): CalendarDay | null =>
+      (states.get(examId) ?? []).reduce<CalendarDay | null>(
+        (last, state) =>
+          last === null || state.lastReviewedOn > last ? state.lastReviewedOn : last,
+        null,
+      ),
     /** Across all the learner's exams: a day counts if any exam got an answer. */
     learner(ownerId: string): LearnerSummary {
       const own = exams.filter((exam) => exam.ownerId === ownerId);
       const rows = own.flatMap((exam) => answersOf.get(exam.id) ?? []);
       const activity = activityOf(rows, today);
-      return { streak: activity.streak, answeredToday: activity.answeredToday, week: activity.days };
+      return {
+        streak: activity.streak,
+        answeredToday: activity.answeredToday,
+        week: activity.days,
+      };
     },
   };
 }
+
+export type ExamsSummary = Awaited<ReturnType<typeof summarizeExams>>;

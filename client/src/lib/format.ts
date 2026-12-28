@@ -25,6 +25,11 @@ export function daysLeftText(daysLeft: number): string {
   return `עוד ${daysLeft} ימים`;
 }
 
+/** When the exam is, in words: "יום שלישי, 5 בינואר 2027. עוד 11 ימים". */
+export function whenText({ examDate, daysLeft }: { examDate: string; daysLeft: number }) {
+  return `${formatDay(examDate)}. ${daysLeftText(daysLeft)}`;
+}
+
 export const cardCountText = (count: number) =>
   counted(count, {
     zero: 'עוד אין כרטיסיות',
@@ -69,6 +74,14 @@ export const addedText = (count: number) =>
     one: 'נוספה כרטיסייה אחת.',
     many: (n) => `נוספו ${n} כרטיסיות.`,
   });
+
+/**
+ * The earliest date a date picker offers: today, or the current date if it has passed, so a
+ * form can be saved again without picking a new one (the server allows the same date back).
+ */
+export function minExamDate(current: string | undefined, today: string): string {
+  return current !== undefined && current < today ? current : today;
+}
 
 /** Today on this device, as YYYY-MM-DD. Only a hint for the date picker; the server decides. */
 export function localToday(): string {
@@ -156,3 +169,19 @@ const monthDay = new Intl.DateTimeFormat('he-IL', {
 
 /** "21 בינואר": an exam's date on a card, where the year goes without saying. */
 export const monthDayOf = (day: string) => monthDay.format(asUtcDate(day));
+
+const instantDate = new Intl.DateTimeFormat('he-IL', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
+/** "12 בדצמבר 2026" for an instant (an ISO string), on this device's calendar. */
+export const instantDateText = (iso: string) => instantDate.format(new Date(iso));
+
+export const studentsText = (count: number) =>
+  counted(count, {
+    zero: 'עוד אין תלמידים',
+    one: 'תלמיד אחד',
+    many: (n) => `${n} תלמידים`,
+  });

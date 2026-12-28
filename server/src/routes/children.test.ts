@@ -13,7 +13,7 @@ async function guardian(email = 'dana@example.com') {
   const agent = request.agent(app);
   const res = await agent
     .post('/api/auth/register')
-    .send({ email, password: 'correct-horse', displayName: 'דנה' })
+    .send({ email, password: 'correct-horse', displayName: 'דנה', accountType: 'PARENT' })
     .expect(201);
   return { agent, id: res.body.user.id as string };
 }
@@ -31,6 +31,7 @@ describe('/api/children', () => {
       id: expect.any(String),
       displayName: 'נועה',
       isChild: true,
+      accountType: 'PUPIL',
     });
     expect(list.body.children.map((c: { displayName: string }) => c.displayName)).toEqual([
       'נועה',
