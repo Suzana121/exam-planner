@@ -1,0 +1,62 @@
+# Runs the same checks as before every commit locally: lint, typecheck, tests, the Prisma
+# repository tests against a real Postgres, and the build.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR cancels the run still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      # As in docker-compose.yml; only the test database is needed here.
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: exam
+          POSTGRES_PASSWORD: exam
+          POSTGRES_DB: exam_planner_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U exam -d exam_planner_test"
+          --health-interval 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+
+      # postinstall runs `prisma generate`; SheetJS comes from its CDN tarball (see CLAUDE.md).
+      - run: npm ci
+
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: Apply migrations to the test database
+        run: npx prisma migrate deploy
+        working-directory: server
+        env:
+          DATABASE_URL: postgresql://exam:exam@localhost:5432/exam_planner_test
+
+      - name: Repository tests against Postgres
+        run: npm run test:db -w server
+
+      - run: npm run build

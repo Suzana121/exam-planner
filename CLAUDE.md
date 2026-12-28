@@ -36,6 +36,8 @@ open the Browser pane with `preview_start` using the `exam-planner` config in `.
 - `npm run db:up` start Postgres (Docker) · `npm run db:migrate` apply migrations
 - `npm run dev` API on :4000 (`API_PORT`) and client on :5173 · `npm test` · `npm run lint` · `npm run typecheck`
 - `npm run test:db -w server` also runs the Prisma repository tests against `exam_planner_test`
+- CI (`.github/workflows/ci.yml`, on PRs and pushes to `main`): lint, typecheck, `npm test`,
+  migrations + `test:db` on a Postgres 17 service, build. Node 26, as locally.
 
 ## Data model decisions
 
