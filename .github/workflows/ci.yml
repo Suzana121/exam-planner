@@ -43,12 +43,13 @@ jobs:
           node-version: 26
           cache: npm
 
-      # postinstall runs `prisma generate`; SheetJS comes from its CDN tarball (see CLAUDE.md).
+      # postinstall runs `prisma generate`; SheetJS comes from its CDN tarball (see docs/stages/exams-and-import.md).
       - run: npm ci
 
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      # Fails below the minimum coverage set in each vitest.config.ts.
+      - run: npm run test:coverage
 
       - name: Apply migrations to the test database
         run: npx prisma migrate deploy
