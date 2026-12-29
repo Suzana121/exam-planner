@@ -72,6 +72,7 @@ exam date, so every card is seen in time and checked again in the last two days.
 
 ```bash
 npm test
+npm run test:coverage   # also measures coverage; CI fails below the minimum
 ```
 
 Route tests run without a database: they use in-memory repositories, with real bcrypt and real
@@ -85,4 +86,5 @@ npm run test:db -w server
 
 ## Status
 
-The MVP (stages 1–6) is complete; deployment is next. See the roadmap in [CLAUDE.md](CLAUDE.md).
+The MVP (stages 1–6) is complete; deployment is next. See the roadmap in [CLAUDE.md](CLAUDE.md);
+design decisions for each part are in [docs/stages](docs/stages/).
