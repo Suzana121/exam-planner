@@ -70,8 +70,31 @@ describe('GET /api/exams/:id/session', () => {
       minutes: 1,
       answeredToday: 0,
       overCapacity: null,
+      moreNewCards: 2,
       totalCards: 4,
     });
+  });
+
+  it('brings more new cards forward on request, once today’s plan is done', async () => {
+    const { agent } = await signUpGuardian(app);
+    // 8 cards, exam in 14 days: 1 new card a day.
+    const exam = await examWithCards(agent, { daysAway: 14, count: 8 });
+    const first = await agent.get(`${exam}/session`).expect(200);
+    await answer(agent, exam, first.body.session.cards[0].id, 'GOOD').expect(200);
+
+    const done = await agent.get(`${exam}/session`).expect(200);
+    const more = await agent.get(`${exam}/session?more=true`).expect(200);
+
+    expect(done.body.session).toMatchObject({ cards: [], moreNewCards: 5 });
+    expect(more.body.session.cards.map((c: { front: string }) => c.front)).toEqual([
+      'word2',
+      'word3',
+      'word4',
+      'word5',
+      'word6',
+    ]);
+    expect(more.body.session.moreNewCards).toBe(2);
+    expect((await agent.get(`${exam}/session?more=1`)).status).toBe(400);
   });
 
   it('reports over capacity when the exam is too close, and gives the rest on request', async () => {
@@ -118,7 +141,8 @@ describe('POST /api/exams/:id/reviews', () => {
     });
     expect(again.body.review).toEqual({ ...first.body.review, duplicate: true });
     const { body } = await agent.get(`${exam}/progress`).expect(200);
-    expect(body.progress.counts).toMatchObject({ new: 0, mastered: 1 });
+    // Met only today: still being learned, however it went.
+    expect(body.progress.counts).toMatchObject({ new: 0, learning: 1, mastered: 0 });
   });
 
   it('brings a card answered AGAIN back in today’s session', async () => {

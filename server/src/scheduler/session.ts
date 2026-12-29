@@ -23,6 +23,8 @@ export const SECONDS_PER_NEW_CARD = 20;
 export const SECONDS_PER_REVIEW = 10;
 /** The exam-day "last look" uses at most this share of the daily time. */
 export const LAST_LOOK_SHARE = 0.5;
+/** "Learn more cards": how many new cards one such request adds beyond today's share. */
+export const MORE_NEW_CARDS = 5;
 
 /** `again` = answered AGAIN earlier today and asked again at the end of the session. */
 export type SessionKind = 'new' | 'review' | 'again';
@@ -42,6 +44,11 @@ export interface DailySession {
   answeredToday: number;
   /** Set when today's plan does not fit in the time left: what was left for tomorrow. */
   overCapacity: { deferred: number; minutesNeeded: number } | null;
+  /**
+   * How many new cards "learn more" would bring forward now: up to `MORE_NEW_CARDS` of the
+   * cards never seen and not in `items`. 0 on the exam day and after it.
+   */
+  moreNewCards: number;
 }
 
 const costOf = (kind: SessionKind) =>
@@ -119,6 +126,9 @@ function fitInBudget(items: SessionItem[], budgetSeconds: number) {
  *  3. in the final window, the even share of not-yet-checked cards.
  * What does not fit is reported in `overCapacity` and comes back tomorrow, when the plan is
  * recomputed. `ignoreCap` (the learner chose to keep going) returns the whole plan.
+ * `moreNew` (the learner asked to learn more today) adds that many new cards beyond today's
+ * share, past the daily time too. Nothing is stored about it: tomorrow's share is recomputed
+ * from the cards left, so the days ahead simply get fewer.
  * Cards answered AGAIN today always come last and cost nothing: their time was already counted.
  */
 export function buildDailySession({
@@ -127,12 +137,14 @@ export function buildDailySession({
   today,
   exam,
   ignoreCap = false,
+  moreNew = 0,
 }: {
   cards: StudyCard[];
   progress: CardProgress[];
   today: CalendarDay;
   exam: ExamPlan;
   ignoreCap?: boolean;
+  moreNew?: number;
 }): DailySession {
   const timeline = examTimeline(exam.examDate);
   const phase = phaseOf(today, timeline);
@@ -152,6 +164,7 @@ export function buildDailySession({
     minutes: 0,
     answeredToday: answered.length,
     overCapacity: null,
+    moreNewCards: 0,
   };
 
   if (phase === 'over') return empty;
@@ -163,7 +176,8 @@ export function buildDailySession({
       .sort(byWeakness)
       .map((p) => ({ cardId: p.cardId, kind: 'review' }));
   } else {
-    const newCount = newCardsLeftToday(fresh.length, introducedToday, today, exam.examDate);
+    const newCount =
+      newCardsLeftToday(fresh.length, introducedToday, today, exam.examDate) + moreNew;
     planned = [
       ...fresh.slice(0, newCount).map((card): SessionItem => ({ cardId: card.id, kind: 'new' })),
       ...reviewsForToday(seen, today, timeline, phase).map((p): SessionItem => ({
@@ -175,9 +189,10 @@ export function buildDailySession({
 
   const share = phase === 'examDay' ? LAST_LOOK_SHARE : 1;
   const budget = Math.max(0, exam.dailyMinutes * 60 * share - spentSeconds);
-  const fitting = ignoreCap ? planned : fitInBudget(planned, budget);
+  const fitting = ignoreCap || moreNew > 0 ? planned : fitInBudget(planned, budget);
   const items = [...fitting, ...again];
   const deferred = planned.length - fitting.length;
+  const newInQueue = fitting.filter((item) => item.kind === 'new').length;
 
   return {
     ...empty,
@@ -188,5 +203,6 @@ export function buildDailySession({
       deferred > 0 && phase !== 'examDay'
         ? { deferred, minutesNeeded: toMinutes(secondsOf(planned)) }
         : null,
+    moreNewCards: phase === 'examDay' ? 0 : Math.min(MORE_NEW_CARDS, fresh.length - newInQueue),
   };
 }

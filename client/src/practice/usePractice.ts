@@ -19,7 +19,8 @@ const isRetryable = (err: unknown) =>
  */
 export function usePractice(examId: string, first: StudySession) {
   const [state, dispatch] = useReducer(practiceReducer, first, initialPractice);
-  const [loadingAll, setLoadingAll] = useState(false);
+  /** Which "keep going" request is on its way, if any. */
+  const [loading, setLoading] = useState<'all' | 'more' | null>(null);
   // The last turn an answer was sent for: a double tap within one render sends once. (The
   // reducer checks the turn too, so its state stays right whatever calls it.)
   const gradedTurn = useRef(-1);
@@ -59,16 +60,20 @@ export function usePractice(examId: string, first: StudySession) {
     failedAnswers.forEach(send);
   }
 
-  /** "Continue with everything": today's whole plan, past the daily time. */
-  async function loadAll() {
-    setLoadingAll(true);
+  /**
+   * `all`: "continue with everything", today's whole plan past the daily time. `more`: today's
+   * plan is done and the learner wants more new cards. "More" is one batch: the reloads after it
+   * ask for the plan again, so the day can end.
+   */
+  async function keepGoing(request: 'all' | 'more') {
+    setLoading(request);
     try {
-      const { session } = await getStudySession(examId, true);
-      dispatch({ type: 'loaded', session, extra: true });
+      const { session } = await getStudySession(examId, request);
+      dispatch({ type: 'loaded', session, extra: request === 'all' || state.extra });
     } catch (err) {
       dispatch({ type: 'loadFailed', message: messageOf(err) });
     } finally {
-      setLoadingAll(false);
+      setLoading(null);
     }
   }
 
@@ -79,7 +84,7 @@ export function usePractice(examId: string, first: StudySession) {
   useEffect(() => {
     if (!reload) return;
     const controller = new AbortController();
-    getStudySession(examId, extra, controller.signal).then(
+    getStudySession(examId, extra ? 'all' : 'plan', controller.signal).then(
       ({ session }) => dispatch({ type: 'loaded', session, extra }),
       (err: unknown) => {
         if (!controller.signal.aborted) dispatch({ type: 'loadFailed', message: messageOf(err) });
@@ -94,13 +99,14 @@ export function usePractice(examId: string, first: StudySession) {
 
   return {
     state,
-    loadingAll,
+    loading,
     failed: failedAnswers.length > 0,
     unsaved,
     start: () => dispatch({ type: 'start' }),
     reveal: () => dispatch({ type: 'reveal' }),
     grade,
     retry,
-    loadAll,
+    loadAll: () => keepGoing('all'),
+    learnMore: () => keepGoing('more'),
   };
 }

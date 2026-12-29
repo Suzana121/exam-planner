@@ -31,7 +31,7 @@ const INTRO_TEXT: Record<Exclude<Phase, 'over'>, string> = {
 export function PracticePage() {
   const examId = useParams().examId ?? '';
   const [load] = useLoad(
-    (signal) => Promise.all([getExam(examId, signal), getStudySession(examId, false, signal)]),
+    (signal) => Promise.all([getExam(examId, signal), getStudySession(examId, 'plan', signal)]),
     examId,
   );
   if (load.status !== 'ready') return <PageStatus load={load} />;
@@ -193,10 +193,10 @@ function LoadAllButton({ practice, label }: { practice: PracticeApi; label: stri
     <button
       type="button"
       className="link"
-      disabled={practice.loadingAll}
+      disabled={practice.loading !== null}
       onClick={practice.loadAll}
     >
-      {practice.loadingAll ? 'טוענים…' : label}
+      {practice.loading === 'all' ? 'טוענים…' : label}
     </button>
   );
 }
@@ -327,6 +327,7 @@ function CardStage({ practice }: { practice: PracticeApi }) {
           tabIndex={-1}
           aria-hidden={!state.revealed}
         >
+          <span className="flashcard-kind">{KIND_LABEL[card.kind]}</span>
           <p className="flashcard-question" dir="auto">
             {card.front}
           </p>
@@ -409,6 +410,7 @@ function Finish({ exam, practice }: { exam: Exam; practice: PracticeApi }) {
             <LoadAllButton practice={practice} label="להמשיך איתן עכשיו" />
           </p>
         ) : null}
+        {deferred === 0 && session.moreNewCards > 0 ? <LearnMore practice={practice} /> : null}
         <FormError message={error} />
         <div className="actions">
           <Link to={examsListPath(exam.ownerId, user.id)} className="button">
@@ -421,19 +423,51 @@ function Finish({ exam, practice }: { exam: Exam; practice: PracticeApi }) {
 }
 
 /**
+ * "Learn more": brings the next new cards forward. The plan is recomputed every day, so the days
+ * ahead simply get fewer new cards; the copy says so.
+ */
+function LearnMore({ practice }: { practice: PracticeApi }) {
+  const count = practice.state.session.moreNewCards;
+  return (
+    <div className="practice-more">
+      <p>
+        רוצים להמשיך? אפשר ללמוד כבר עכשיו {cardsText(count)} מהימים הבאים, והם יהיו קצרים יותר.
+      </p>
+      <button
+        type="button"
+        className="button button-quiet"
+        disabled={practice.loading !== null}
+        onClick={practice.learnMore}
+      >
+        {practice.loading === 'more' ? 'טוענים…' : `ללמוד עוד ${cardsText(count)}`}
+      </button>
+    </div>
+  );
+}
+
+/**
  * Today's sheet tears off the countdown pad and tomorrow's shows under it: the finish line.
  * Decorative; the heading next to it says it in words.
  */
 function TearOff({ daysLeft, tear }: { daysLeft: number; tear: boolean }) {
   return (
     <div className="tear" aria-hidden="true">
-      <SheetFace daysLeft={tear ? daysLeft - 1 : daysLeft} />
+      <SheetFace daysLeft={tear ? daysLeft - 1 : daysLeft} tomorrow={tear} />
       {tear ? <SheetFace daysLeft={daysLeft} torn /> : null}
     </div>
   );
 }
 
-function SheetFace({ daysLeft, torn }: { daysLeft: number; torn?: boolean }) {
+/** `tomorrow`: the sheet left once today's is torn off, labelled "מחר" under the number. */
+function SheetFace({
+  daysLeft,
+  torn,
+  tomorrow,
+}: {
+  daysLeft: number;
+  torn?: boolean;
+  tomorrow?: boolean;
+}) {
   const { big, unit } = sheetOf(daysLeft);
   return (
     <div className={torn ? 'sheet tear-torn' : 'sheet'}>
@@ -444,6 +478,11 @@ function SheetFace({ daysLeft, torn }: { daysLeft: number; torn?: boolean }) {
         </span>
         {unit ? <span className="sheet-unit">{unit}</span> : null}
       </div>
+      {tomorrow ? (
+        <p className="sheet-today">
+          <mark>מחר</mark>
+        </p>
+      ) : null}
     </div>
   );
 }

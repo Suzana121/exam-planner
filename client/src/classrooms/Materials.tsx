@@ -11,6 +11,7 @@ import {
 } from '../api/classrooms';
 import { LIMITS } from '../api/exams';
 import { ConfirmAction } from '../components/ConfirmAction';
+import { DateField } from '../components/DateField';
 import { Field } from '../components/Field';
 import { FormError } from '../components/FormError';
 import { MinutesField } from '../components/MinutesField';
@@ -191,10 +192,9 @@ function EditAssignment({
         autoFocus
         defaultValue={state.values.title ?? assignment.title}
       />
-      <Field
+      <DateField
         label="תאריך המבחן"
         name="examDate"
-        type="date"
         required
         min={minExamDate(assignment.examDate, localToday())}
         defaultValue={state.values.examDate ?? assignment.examDate}
@@ -299,10 +299,9 @@ function ShareMaterial({
         {/* Keyed by the exam, so its date and minutes become the defaults when it is picked. */}
         <div key={chosen.id} className="share-fields">
           <input type="hidden" name="examId" value={chosen.id} />
-          <Field
+          <DateField
             label="תאריך המבחן בכיתה"
             name="examDate"
-            type="date"
             required
             min={localToday()}
             defaultValue={kept.examDate ?? chosen.examDate}

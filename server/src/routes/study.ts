@@ -6,6 +6,7 @@ import { CARD_NOT_FOUND, type ExamAccess } from '../exams/access.js';
 import type { CardRepository, Exam } from '../exams/repository.js';
 import * as schemas from '../exams/schemas.js';
 import { AppError } from '../http/errors.js';
+import { queryFlag } from '../http/schemas.js';
 import { validate } from '../http/validate.js';
 import {
   buildDailySession,
@@ -14,6 +15,7 @@ import {
   examTimeline,
   gradeCard,
   GRADES,
+  MORE_NEW_CARDS,
   phaseOf,
 } from '../scheduler/index.js';
 import { activityFrom, activityOf } from '../study/activity.js';
@@ -33,12 +35,13 @@ const BAD_GRADE = 'הדירוג לא תקין. בחרו אחת מהאפשרוי�
 const BAD_REVIEW_ID = 'לתשובה חסר מזהה תקין. רעננו את הדף ונסו שוב.';
 const BAD_EXTRA = 'הבקשה לא תקינה. רעננו את הדף ונסו שוב.';
 
+const flag = queryFlag(BAD_EXTRA);
+
 const sessionQuery = z.object({
   /** The learner chose to keep going past the daily time. */
-  extra: z
-    .enum(['true', 'false'], { error: BAD_EXTRA })
-    .optional()
-    .transform((value) => value === 'true'),
+  extra: flag,
+  /** The learner finished today's plan and asked for more new cards. */
+  more: flag,
 });
 
 const reviewBody = z.object({
@@ -71,6 +74,7 @@ export function studyRouter({ cards, progress, access, today }: StudyDeps): Rout
         ...deck,
         today: day,
         ignoreCap: req.query.extra,
+        moreNew: req.query.more ? MORE_NEW_CARDS : 0,
       });
       const byId = new Map(deck.cards.map((card) => [card.id, card]));
       const cardsOut = items.map(({ cardId, kind }) => {

@@ -22,6 +22,7 @@ const session = (ids: string[], extra: Partial<StudySession> = {}): StudySession
   minutes: ids.length,
   answeredToday: 0,
   overCapacity: null,
+  moreNewCards: 0,
   totalCards: ids.length,
   ...extra,
 });
@@ -134,7 +135,11 @@ describe('saving answers', () => {
   });
 
   it('ends practice when the exam passed during it', () => {
-    let state = started(['a', 'b']);
+    let state = run(
+      initialPractice(session(['a', 'b'], { moreNewCards: 5 })),
+      { type: 'start' },
+      { type: 'reveal' },
+    );
     state = run(state, gradeNow(state, 'r1'), {
       type: 'rejected',
       reviewId: 'r1',
@@ -144,6 +149,8 @@ describe('saving answers', () => {
     expect(state.stage).toBe('done');
     expect(state.session.phase).toBe('over');
     expect(state.queue).toEqual([]);
+    // Nothing new can be learned once the exam has passed, so "learn more" is not offered.
+    expect(state.session.moreNewCards).toBe(0);
     expect(needsReload(state)).toBe(false);
   });
 });

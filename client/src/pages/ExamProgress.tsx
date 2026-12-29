@@ -26,7 +26,7 @@ export function ExamProgressPage() {
       Promise.all([
         getExam(examId, signal),
         getProgress(examId, signal),
-        getStudySession(examId, false, signal),
+        getStudySession(examId, 'plan', signal),
       ]),
     examId,
   );

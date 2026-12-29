@@ -182,7 +182,7 @@ function TodayPractice({
   learnerName: string | null;
 }) {
   const [load] = useLoad(
-    (signal) => getStudySession(examId, false, signal),
+    (signal) => getStudySession(examId, 'plan', signal),
     `${examId}:${cardCount}`,
   );
   const session = load.status === 'ready' ? load.data.session : null;

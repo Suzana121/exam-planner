@@ -135,13 +135,17 @@ open the Browser pane with `preview_start` using the `exam-planner` config in `.
   - `GET /session[?extra=true]` → `{ session: { phase, cards: [{ id, front, back, kind: 'new' |
 'review' | 'again' }], minutes, answeredToday, overCapacity: { deferred, minutesNeeded } | null,
 totalCards } }` (`totalCards`: all the exam's cards, so "nothing due" differs from "no cards").
-    `extra=true` ignores the daily cap (the learner chose to keep going).
+    `extra=true` ignores the daily cap (the learner chose to keep going). `more=true` ("learn
+    more", offered on the finish screen) adds `MORE_NEW_CARDS` (5) new cards past today's share
+    and the cap; nothing is stored, the next days' share just shrinks. The session also has
+    `moreNewCards` (what one "learn more" would add; 0 on the exam day and after it).
   - `POST /reviews` `{ cardId, grade: 'AGAIN'|'HARD'|'GOOD'|'EASY', reviewId: uuid }` →
     `{ review: { cardId, grade, showAgain, dueDate, duplicate } }`. 404 card not in exam, 403 not
     the learner, 409 exam over or reviewId reused for another card.
   - `GET /progress` → `{ progress: { phase, daysLeft, readiness, counts: { total, new, learning,
 mastered, dueToday, overdue }, forecast: [{ day, newCards, reviews }] } }` (up to 7 days,
-    ending the day before the exam).
+    ending the day before the exam). A card counts as mastered only once answered GOOD/EASY on
+    a day after it was introduced; the forecast counts cards answered today on their next due day.
 - **Stage 5 practice screen must:** generate one `crypto.randomUUID()` per answer and reuse it on
   retries (double taps are applied once); when `showAgain` is true, put the card back at the end
   of the local queue (the server also keeps it in the session as `kind: 'again'` after a reload);

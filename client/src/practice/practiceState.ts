@@ -138,7 +138,13 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
         stage: 'done',
         queue: [],
         notice: action.message,
-        session: { ...state.session, phase: 'over', cards: [], overCapacity: null },
+        session: {
+          ...state.session,
+          phase: 'over',
+          cards: [],
+          overCapacity: null,
+          moreNewCards: 0,
+        },
       };
     }
 

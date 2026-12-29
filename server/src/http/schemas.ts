@@ -22,3 +22,11 @@ export function requiredText(max: number, missing: string, tooLong: string) {
 export function idSchema(invalid: string) {
   return z.string({ error: invalid }).min(1, invalid).max(64, invalid);
 }
+
+/** An optional `?name=true|false` query flag, read as a boolean (absent = false). */
+export function queryFlag(invalid: string) {
+  return z
+    .enum(['true', 'false'], { error: invalid })
+    .optional()
+    .transform((value) => value === 'true');
+}

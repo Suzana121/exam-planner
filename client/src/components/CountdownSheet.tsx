@@ -1,4 +1,4 @@
-import { daysLeftText, sheetOf } from '../lib/format';
+import { daysLeftText, keepDashWithNext, sheetOf } from '../lib/format';
 
 interface CountdownSheetProps {
   daysLeft: number;
@@ -41,13 +41,14 @@ function SheetCaption({
   examTitle: string;
   unit: string | undefined;
 }) {
+  const title = keepDashWithNext(examTitle);
   if (daysLeft < 0 || !unit) {
-    return <span className="sheet-unit">{daysLeft < 0 ? `${examTitle} עבר` : examTitle}</span>;
+    return <span className="sheet-unit">{daysLeft < 0 ? `${title} עבר` : title}</span>;
   }
   return (
     <span className="sheet-unit">
       {unit}
-      <span className="sheet-title"> עד {examTitle}</span>
+      <span className="sheet-title"> עד {title}</span>
     </span>
   );
 }

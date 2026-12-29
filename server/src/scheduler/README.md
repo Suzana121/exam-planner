@@ -62,6 +62,11 @@ The queue is cut where the daily time runs out; what is left is reported as `ove
 comes back tomorrow. Cards answered AGAIN today go at the end, on top of the cap (their time was
 already counted). The learner can ask for the whole plan anyway (`ignoreCap`).
 
+**Learning more today** (`moreNew`): a learner who finished today's plan can bring the next
+`MORE_NEW_CARDS` (5) new cards forward, past the daily time. Nothing about it is stored: tomorrow
+the share is recomputed from the cards still unseen, so the days ahead get fewer new cards.
+The session reports `moreNewCards`, how many cards one more "learn more" would bring forward.
+
 **Exam day** is a short, optional "last look": the weakest cards, at most half the daily time, no
 new cards. **After the exam** nothing is planned.
 
@@ -78,7 +83,8 @@ learner finds out it does not.
 
 `readiness` = the share of **all** the exam's cards whose latest answer was GOOD or EASY and that
 are not overdue (or were already checked in the final window), from 0 to 100. Unseen cards count
-against it: a card you have never seen is not ready.
+against it: a card you have never seen is not ready. Neither is a card met only today: recalling
+it a minute after reading it says little, so it counts once it is remembered on a later day.
 
 ## A tiny worked example
 
